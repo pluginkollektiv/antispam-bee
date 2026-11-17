@@ -143,6 +143,11 @@ class SettingsPage {
 		}
 		$this->tabs = $tabs;
 
+		// A stale or edited `tab` parameter would otherwise leave every panel hidden.
+		if ( ! isset( $this->tabs[ $this->active_tab ] ) ) {
+			$this->active_tab = 'general';
+		}
+
 		$this->populate_tabs();
 
 		// Register sections for all tabs.
