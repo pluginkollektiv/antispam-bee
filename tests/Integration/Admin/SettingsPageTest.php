@@ -47,6 +47,13 @@ final class SettingsPageTest extends TestCase {
 		self::assertMatchesRegularExpression( '/id="tab-general"[^>]*aria-selected="true"/s', $output );
 	}
 
+	public function test_the_help_links_belong_to_the_general_tab_only(): void {
+		$output = $this->render( 'comment' );
+
+		self::assertSame( 1, substr_count( $output, 'class="ab-help-links"' ) );
+		self::assertMatchesRegularExpression( '/id="nav-tab__content--general".*?ab-help-links.*?id="nav-tab__content--comment"/s', $output );
+	}
+
 	public function test_a_known_tab_is_selected(): void {
 		$output = $this->render( 'comment' );
 

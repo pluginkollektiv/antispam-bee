@@ -262,7 +262,7 @@ class SettingsPage {
 						<div class="ab-action-row">
 							<?php submit_button(); ?>
 
-							<?php if ( 'general' === $this->active_tab ) : ?>
+							<?php if ( 'general' === $tab->get_slug() ) : ?>
 								<nav class="ab-help-links" aria-label="<?php echo esc_attr__( 'Plugin resources', 'antispam-bee' ); ?>">
 									<ul>
 										<li>
