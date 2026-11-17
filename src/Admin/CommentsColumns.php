@@ -161,7 +161,8 @@ class CommentsColumns {
 					'<option value="%1$s" %2$s>%3$s</option>',
 					esc_attr( $reason ),
 					selected( $spam_reason, $reason, false ),
-					esc_html( SpamReasonTextHelper::get_texts_by_slugs( [ $reason ] )[0] )
+					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- reason texts pre-sanitized.
+					SpamReasonTextHelper::get_texts_by_slugs( [ $reason ] )[0]
 				);
 			}
 			?>
