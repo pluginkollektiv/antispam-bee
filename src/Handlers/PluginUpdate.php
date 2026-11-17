@@ -403,7 +403,7 @@ class PluginUpdate {
 	 * @return void
 	 */
 	protected static function run_migration_steps( string $version_from_db ): void {
-		if ( $version_from_db < 1.01 ) {
+		if ( (float) $version_from_db < 1.01 ) {
 			global $wpdb;
 
 			// In Version 2.9 the IP of the commenter was saved as a hash. We reverted this solution.
@@ -420,7 +420,7 @@ class PluginUpdate {
 		}
 
 		// DB version was raised in ASB 2.10.0 to 1.02.
-		if ( $version_from_db < 1.02 ) {
+		if ( (float) $version_from_db < 1.02 ) {
 			// Update option names.
 			$options = get_option( 'antispam_bee' );
 			if ( isset( $options['country_black'] ) ) {
