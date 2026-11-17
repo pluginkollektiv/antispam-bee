@@ -7,6 +7,8 @@
 
 namespace AntispamBee\Handlers;
 
+use AntispamBee\PostProcessors\SaveReason;
+use AntispamBee\PostProcessors\SendEmail;
 use WP_Comment;
 
 /**
@@ -109,6 +111,15 @@ abstract class Reaction {
 		if ( ! static::marked_as_delete( static::run_post_processors( $reaction, $rules ) ) ) {
 			add_filter( 'pre_comment_approved', [ self::class, 'mark_as_spam' ] );
 
+			/*
+			 * Core rejects a duplicate or flooding comment after `preprocess_comment`
+			 * but before `pre_comment_approved`. With `$wp_error` set, it returns
+			 * instead of dying, and the pending verdict would apply to the next
+			 * comment created in the same request.
+			 */
+			add_action( 'comment_duplicate_trigger', [ self::class, 'discard_verdict' ] );
+			add_action( 'comment_flood_trigger', [ self::class, 'discard_verdict' ] );
+
 			return $reaction;
 		}
 
@@ -154,8 +165,26 @@ abstract class Reaction {
 	 */
 	public static function mark_as_spam() {
 		remove_filter( 'pre_comment_approved', [ self::class, 'mark_as_spam' ] );
+		remove_action( 'comment_duplicate_trigger', [ self::class, 'discard_verdict' ] );
+		remove_action( 'comment_flood_trigger', [ self::class, 'discard_verdict' ] );
 
 		return 'spam';
+	}
+
+	/**
+	 * Drop the pending spam verdict of a comment that core rejected.
+	 *
+	 * Removes the approval filter and the hooks the post-processors left waiting for
+	 * the comment to be inserted, since that comment is never going to be.
+	 *
+	 * @return void
+	 */
+	public static function discard_verdict(): void {
+		remove_filter( 'pre_comment_approved', [ self::class, 'mark_as_spam' ] );
+		remove_action( 'comment_duplicate_trigger', [ self::class, 'discard_verdict' ] );
+		remove_action( 'comment_flood_trigger', [ self::class, 'discard_verdict' ] );
+		remove_action( 'wp_insert_comment', [ SaveReason::class, 'save_reasons' ] );
+		remove_action( 'wp_insert_comment', [ SendEmail::class, 'send_notification' ] );
 	}
 
 	/**
