@@ -182,7 +182,15 @@ class CommentsColumns {
 		}
 
 		$reasons_mapping = PluginUpdate::$spam_reasons_mapping;
-		if ( ! in_array( $spam_reason, $reasons_mapping, true ) && ! isset( $reasons_mapping[ $spam_reason ] ) ) {
+
+		// A legacy slug, from an old bookmark for example, filters by its current slug.
+		if ( isset( $reasons_mapping[ $spam_reason ] ) ) {
+			$spam_reason = $reasons_mapping[ $spam_reason ];
+		}
+
+		$legacy_reason = array_search( $spam_reason, $reasons_mapping, true );
+
+		if ( false === $legacy_reason ) {
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 			$query->query_vars['meta_key'] = 'antispam_bee_reason';
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
@@ -203,7 +211,7 @@ class CommentsColumns {
 			],
 			[
 				'key'     => 'antispam_bee_reason',
-				'value'   => array_flip( array_filter( $reasons_mapping ) )[ $spam_reason ],
+				'value'   => $legacy_reason,
 				'compare' => 'LIKE',
 			],
 		];
