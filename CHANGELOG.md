@@ -75,6 +75,9 @@
       keyword, such as "updating" or "Sussex" from a `mail.ru` or `yandex` address, or a short
       author name such as "Ed" at the end of "linked" when a URL follows
     * Fix: A comment or an author name that is just "0" is no longer flagged as empty data
+    * Fix: Deleting old spam now measures the age of a comment in UTC. The database server's local
+      time was compared with the comment's UTC date, so on a server not running in UTC, spam was
+      deleted a few hours too early or too late
 
 * **Deutsch**
     * Kompletter Code-Rewrite und Überarbeitung des Backend-User-Interfaces
@@ -156,6 +159,9 @@
       einen kurzen Autorennamen wie „Ed“ am Ende von „linked“, wenn eine URL folgt
     * Fix: Ein Kommentar oder ein Autorenname, der nur aus „0“ besteht, wird nicht mehr als leere
       Daten markiert
+    * Fix: Das Löschen alter Spam-Kommentare bestimmt das Alter eines Kommentars nun in UTC. Bisher
+      wurde die lokale Zeit des Datenbankservers mit dem UTC-Datum des Kommentars verglichen, sodass
+      Spam auf einem Server, der nicht in UTC läuft, einige Stunden zu früh oder zu spät gelöscht wurde
 
 ### 2.11.12 ###
 

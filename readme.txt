@@ -193,6 +193,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
     * Fix: The regular expression rule now also matches a host or URL written with the lookalike characters a browser maps to ASCII before resolving it — the ideographic full stop in `bit。ly`, for example, or fullwidth letters — which previously slipped past every pattern
     * Fix: The regular expression rule no longer flags ordinary words that only contain a spam keyword, such as "updating" or "Sussex" from a `mail.ru` or `yandex` address, or a short author name such as "Ed" at the end of "linked" when a URL follows
     * Fix: A comment or an author name that is just "0" is no longer flagged as empty data
+    * Fix: Deleting old spam now measures the age of a comment in UTC. The database server's local time was compared with the comment's UTC date, so on a server not running in UTC, spam was deleted a few hours too early or too late
 
 ### 2.11.12 ###
   * Fix: Fatal error in the dashboard spam counter (Thanks @robertstaddon!)
