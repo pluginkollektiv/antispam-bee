@@ -187,6 +187,25 @@ final class PluginStateChangeHandlerTest extends TestCase {
 		);
 	}
 
+	public function test_network_deactivation_unschedules_the_cron_job_on_every_site(): void {
+		if ( ! is_multisite() ) {
+			self::markTestSkipped( 'Requires a multisite installation (WP_MULTISITE=1).' );
+		}
+
+		$second_site = self::factory()->blog->create();
+		switch_to_blog( $second_site );
+		wp_schedule_event( time(), 'daily', DeleteSpamCron::CRONJOB_NAME );
+		restore_current_blog();
+
+		PluginStateChangeHandler::deactivate( true );
+
+		switch_to_blog( $second_site );
+		$next_run = wp_next_scheduled( DeleteSpamCron::CRONJOB_NAME );
+		restore_current_blog();
+
+		self::assertFalse( $next_run, 'A network deactivation has to unschedule the cron job on every site.' );
+	}
+
 	public function test_deactivation_unschedules_the_cron_job(): void {
 		wp_schedule_event( time(), 'daily', DeleteSpamCron::CRONJOB_NAME );
 

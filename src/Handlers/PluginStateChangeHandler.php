@@ -40,9 +40,20 @@ class PluginStateChangeHandler {
 
 	/**
 	 * Deactivate callback.
+	 *
+	 * @param bool $network_wide Whether the plugin is deactivated for the whole network.
 	 */
-	public static function deactivate(): void {
-		DeleteSpamCron::unregister();
+	public static function deactivate( $network_wide = false ): void {
+		if ( $network_wide && is_multisite() ) {
+			foreach ( self::get_site_ids() as $site_id ) {
+				switch_to_blog( $site_id );
+				DeleteSpamCron::unregister();
+				restore_current_blog();
+			}
+		} else {
+			DeleteSpamCron::unregister();
+		}
+
 		flush_rewrite_rules();
 	}
 
@@ -56,17 +67,7 @@ class PluginStateChangeHandler {
 			return;
 		}
 
-		$site_ids = get_sites(
-			[
-				'fields'                 => 'ids',
-				// No limit: every site has to be cleaned up, not just the first page.
-				'number'                 => 0,
-				'update_site_cache'      => false,
-				'update_site_meta_cache' => false,
-			]
-		);
-
-		foreach ( $site_ids as $site_id ) {
+		foreach ( self::get_site_ids() as $site_id ) {
 			switch_to_blog( $site_id );
 			self::clean_up_site();
 			restore_current_blog();
@@ -74,6 +75,23 @@ class PluginStateChangeHandler {
 
 		// The failure list belongs to the network, not to any one site in it.
 		delete_site_option( PluginUpdate::NETWORK_FAILURE_OPTION_NAME );
+	}
+
+	/**
+	 * Get the IDs of all sites in the network.
+	 *
+	 * @return int[] Site IDs.
+	 */
+	private static function get_site_ids(): array {
+		return get_sites(
+			[
+				'fields'                 => 'ids',
+				// No limit: every site has to be handled, not just the first page.
+				'number'                 => 0,
+				'update_site_cache'      => false,
+				'update_site_meta_cache' => false,
+			]
+		);
 	}
 
 	/**
