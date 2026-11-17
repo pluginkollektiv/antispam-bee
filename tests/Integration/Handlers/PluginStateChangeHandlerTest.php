@@ -7,11 +7,14 @@
 
 namespace AntispamBee\Tests\Integration\Handlers;
 
+use AntispamBee\Admin\PreReleaseNotice;
 use AntispamBee\Crons\DeleteSpamCron;
+use AntispamBee\GeneralOptions\DeleteOldSpam;
 use AntispamBee\Handlers\PluginStateChangeHandler;
 use AntispamBee\Handlers\PluginUpdate;
 use AntispamBee\Helpers\Honeypot;
 use AntispamBee\Helpers\Settings;
+use AntispamBee\PostProcessors\UpdateSpamCount;
 use ReflectionClass;
 use Yoast\WPTestUtils\WPIntegration\TestCase;
 
@@ -74,6 +77,39 @@ final class PluginStateChangeHandlerTest extends TestCase {
 			get_option( Honeypot::SECRET_OPTION ),
 			'The stored honeypot secret has to be removed on uninstall.'
 		);
+	}
+
+	public function test_uninstall_removes_the_spam_count_and_the_notice_dismissals_when_enabled(): void {
+		$this->seed_install( 'on' );
+		update_option( UpdateSpamCount::COUNT_OPTION, 42 );
+		$user_id = self::factory()->user->create();
+		update_user_meta( $user_id, PreReleaseNotice::DISMISSED_META_KEY, '1' );
+
+		PluginStateChangeHandler::uninstall();
+
+		self::assertFalse( get_option( UpdateSpamCount::COUNT_OPTION ), 'The spam count has to be removed on uninstall.' );
+		self::assertSame( '', get_user_meta( $user_id, PreReleaseNotice::DISMISSED_META_KEY, true ), 'Notice dismissals have to be removed on uninstall.' );
+	}
+
+	public function test_uninstall_unschedules_the_cron_job_even_when_data_is_kept(): void {
+		$this->seed_install( '' );
+		// With the cleanup job switched on, nothing else unschedules the event.
+		update_option(
+			Settings::OPTION_NAME,
+			[
+				'general' => [
+					'general_delete_data_on_uninstall_active'             => '',
+					DeleteOldSpam::get_option_name( 'active' )             => 'on',
+					DeleteOldSpam::get_option_name( 'delete_spam_cronjob_days' ) => 7,
+				],
+			]
+		);
+		wp_cache_delete( Settings::OPTION_NAME );
+		wp_schedule_event( time(), 'daily', DeleteSpamCron::CRONJOB_NAME );
+
+		PluginStateChangeHandler::uninstall();
+
+		self::assertFalse( wp_next_scheduled( DeleteSpamCron::CRONJOB_NAME ), 'Uninstalling has to unschedule the cron job.' );
 	}
 
 	public function test_uninstall_keeps_the_plugin_options_when_disabled(): void {
