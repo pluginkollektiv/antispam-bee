@@ -53,6 +53,10 @@
     * Fix: The regular expression rule no longer flags every reaction as spam when a pattern
       added or modified through the `antispam_bee_patterns` filter is emptied out field by
       field rather than removed entirely
+    * Fix: The regular expression rule no longer flags ordinary words that only contain a spam
+      keyword, such as "updating" or "Sussex" from a `mail.ru` or `yandex` address, or a short
+      author name such as "Ed" at the end of "linked" when a URL follows
+    * Fix: A comment or an author name that is just "0" is no longer flagged as empty data
 
 * **Deutsch**
     * Kompletter Code-Rewrite und Überarbeitung des Backend-User-Interfaces
@@ -110,6 +114,11 @@
     * Fix: Die Regular-Expression-Regel markiert nicht mehr jede Reaktion als Spam, wenn ein über
       den Filter `antispam_bee_patterns` hinzugefügtes oder verändertes Pattern Feld für Feld
       geleert statt vollständig entfernt wird
+    * Fix: Die Regular-Expression-Regel markiert keine gewöhnlichen Wörter mehr, die ein Spam-Stichwort
+      nur enthalten, etwa „updating“ oder „Sussex“ von einer `mail.ru`- oder `yandex`-Adresse, oder
+      einen kurzen Autorennamen wie „Ed“ am Ende von „linked“, wenn eine URL folgt
+    * Fix: Ein Kommentar oder ein Autorenname, der nur aus „0“ besteht, wird nicht mehr als leere
+      Daten markiert
 
 ### 2.11.12 ###
 
