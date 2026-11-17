@@ -53,6 +53,9 @@
     * Fix: The regular expression rule no longer flags every reaction as spam when a pattern
       added or modified through the `antispam_bee_patterns` filter is emptied out field by
       field rather than removed entirely
+    * Fix: Deleting old spam now measures the age of a comment in UTC. The database server's local
+      time was compared with the comment's UTC date, so on a server not running in UTC, spam was
+      deleted a few hours too early or too late
 
 * **Deutsch**
     * Kompletter Code-Rewrite und Überarbeitung des Backend-User-Interfaces
@@ -110,6 +113,9 @@
     * Fix: Die Regular-Expression-Regel markiert nicht mehr jede Reaktion als Spam, wenn ein über
       den Filter `antispam_bee_patterns` hinzugefügtes oder verändertes Pattern Feld für Feld
       geleert statt vollständig entfernt wird
+    * Fix: Das Löschen alter Spam-Kommentare bestimmt das Alter eines Kommentars nun in UTC. Bisher
+      wurde die lokale Zeit des Datenbankservers mit dem UTC-Datum des Kommentars verglichen, sodass
+      Spam auf einem Server, der nicht in UTC läuft, einige Stunden zu früh oder zu spät gelöscht wurde
 
 ### 2.11.12 ###
 
