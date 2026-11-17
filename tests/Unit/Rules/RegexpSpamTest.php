@@ -209,6 +209,36 @@ class RegexpSpamTest extends AbstractRuleTestCase {
 	}
 
 	/**
+	 * The keywords of the Russian email pattern only match at the start of a word, so
+	 * ordinary words that contain them are not flagged, but their spammy forms still are.
+	 */
+	public function test_verify_russian_email_keywords_match_at_word_start_only() {
+		$item          = self::make_comment();
+		$item['email'] = 'reader@mail.ru';
+
+		$item['body'] = 'Thanks for updating the docs, greetings from Sussex';
+		self::assertSame( 0, RegexpSpam::verify( $item ), 'Words that merely contain a keyword must not be flagged' );
+
+		$item['body'] = 'Meet sexy singles tonight';
+		self::assertSame( 1, RegexpSpam::verify( $item ), 'A word starting with a keyword should still be flagged' );
+	}
+
+	/**
+	 * The author name followed by a URL only matches the name as a whole word, so a short
+	 * name such as "Ed" does not match inside "linked".
+	 */
+	public function test_verify_author_name_followed_by_url_matches_whole_names_only() {
+		$item           = self::make_comment();
+		$item['author'] = 'Ed';
+
+		$item['body'] = 'I linked https://wordpress.org for details';
+		self::assertSame( 0, RegexpSpam::verify( $item ), 'A name inside another word must not be flagged' );
+
+		$item['body'] = 'Great post Ed https://spam.example';
+		self::assertSame( 1, RegexpSpam::verify( $item ), 'The name followed by a URL should still be flagged' );
+	}
+
+	/**
 	 * The `porn`/`pornstar`/`20bet` author terms must be detected.
 	 */
 	public function test_verify_author_terms() {

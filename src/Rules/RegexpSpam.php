@@ -102,7 +102,9 @@ class RegexpSpam extends ControllableBase implements SpamReason {
 				'body' => 'purchase amazing|buy amazing|luxurybrandsale',
 			],
 			'asb-adult-pharma-russian-email' => [
-				'body'  => 'dating|sex|lotto|pharmacy',
+				// Anchored at the start of a word only, so "sexy" still matches but
+				// "updating", "Sussex" or "validating" do not.
+				'body'  => '\b(dating|sex|lotto|pharmacy)',
 				'email' => '@mail\.ru|@yandex\.',
 			],
 			'asb-shorturl-fm-link-only-body' => [
@@ -125,7 +127,9 @@ class RegexpSpam extends ControllableBase implements SpamReason {
 			];
 			$patterns['asb-author-name-followed-by-url'] = [
 				'body' => sprintf(
-					'%s https?:.+?$',
+					// Not preceded by a letter, so a short name such as "Ed" does not
+					// match the end of "linked".
+					'(?<!\w)%s https?:.+?$',
 					$quoted_author
 				),
 			];
