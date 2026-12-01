@@ -32,6 +32,23 @@ function wp_parse_args( $args, $defaults = '' ) {
 	return $r;
 }
 
+// Core's implementation, minus the stream wrapper branch.
+function path_is_absolute( $path ) {
+	if ( realpath( $path ) === $path ) {
+		return true;
+	}
+
+	if ( strlen( $path ) === 0 || '.' === $path[0] ) {
+		return false;
+	}
+
+	if ( preg_match( '#^[a-zA-Z]:\\\\#', $path ) ) {
+		return true;
+	}
+
+	return ( '/' === $path[0] || '\\' === $path[0] );
+}
+
 function plugin_basename( $file ) { return dirname( dirname( __DIR__ ) ); }
 
 function __( $text, $domain ) { return $text; }
