@@ -71,6 +71,10 @@
     * Fix: The regular expression rule now also matches a host or URL written with the lookalike
       characters a browser maps to ASCII before resolving it — the ideographic full stop in
       `bit。ly`, for example, or fullwidth letters — which previously slipped past every pattern
+    * Fix: The regular expression rule no longer flags ordinary words that only contain a spam
+      keyword, such as "updating" or "Sussex" from a `mail.ru` or `yandex` address, or a short
+      author name such as "Ed" at the end of "linked" when a URL follows
+    * Fix: A comment or an author name that is just "0" is no longer flagged as empty data
 
 * **Deutsch**
     * Kompletter Code-Rewrite und Überarbeitung des Backend-User-Interfaces
@@ -147,6 +151,11 @@
     * Fix: Die Regular-Expression-Regel erkennt nun auch einen Host oder eine URL, die mit Zeichen
       geschrieben ist, die ein Browser vor dem Auflösen auf ASCII abbildet – etwa der ideografische
       Punkt in `bit。ly` oder Vollbreite-Buchstaben –, womit sich bisher jedes Pattern umgehen ließ
+    * Fix: Die Regular-Expression-Regel markiert keine gewöhnlichen Wörter mehr, die ein Spam-Stichwort
+      nur enthalten, etwa „updating“ oder „Sussex“ von einer `mail.ru`- oder `yandex`-Adresse, oder
+      einen kurzen Autorennamen wie „Ed“ am Ende von „linked“, wenn eine URL folgt
+    * Fix: Ein Kommentar oder ein Autorenname, der nur aus „0“ besteht, wird nicht mehr als leere
+      Daten markiert
 
 ### 2.11.12 ###
 
