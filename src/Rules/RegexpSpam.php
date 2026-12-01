@@ -57,22 +57,9 @@ class RegexpSpam extends ControllableBase implements SpamReason {
 			'useragent',
 		];
 
-		/*
-		 * Repair the payload up front, before anything is built from it. The author
-		 * is spliced into the patterns below, and a pattern that is not valid UTF-8
-		 * makes the `u` modifier fail to compile — which raises a warning instead of
-		 * simply not matching.
-		 *
-		 * Then fold the lookalike characters a browser maps to ASCII when it resolves
-		 * a host: `http://bit。ly/foo` opens bit.ly, but `bit\.ly` would never match
-		 * it (#931). Every field is folded, not only the host — the same spelling
-		 * works inside a URL in the body, and the author is spliced into patterns
-		 * that are matched against the body, so both sides have to agree.
-		 */
+		// Prepare the payload up front, before anything is built from it.
 		$subject = array_map(
-			static function ( $value ): string {
-				return TextHelper::fold_fullwidth_ascii( self::repair_utf8( $value ) );
-			},
+			[ self::class, 'prepare_subject' ],
 			[
 				'ip'        => $item['ip'] ?? '',
 				'rawurl'    => $item['url'] ?? '',
@@ -230,6 +217,27 @@ class RegexpSpam extends ControllableBase implements SpamReason {
 	 */
 	private static function is_valid_utf8( string $value ): bool {
 		return '' === $value || 1 === preg_match( '//u', $value );
+	}
+
+	/**
+	 * Prepare a payload value for matching.
+	 *
+	 * First repair it to valid UTF-8. The author is spliced into the patterns, and a
+	 * pattern that is not valid UTF-8 makes the `u` modifier fail to compile, which
+	 * raises a warning instead of simply not matching.
+	 *
+	 * Then fold the lookalike characters a browser maps to ASCII when it resolves a
+	 * host: `http://bit。ly/foo` opens bit.ly, but `bit\.ly` would never match it
+	 * (#931). Every field is folded, not only the host. The same spelling works inside
+	 * a URL in the body, and the author is spliced into patterns that are matched
+	 * against the body, so both sides have to agree.
+	 *
+	 * @param mixed $value Payload value.
+	 *
+	 * @return string Prepared value.
+	 */
+	private static function prepare_subject( $value ): string {
+		return TextHelper::fold_fullwidth_ascii( self::repair_utf8( $value ) );
 	}
 
 	/**
