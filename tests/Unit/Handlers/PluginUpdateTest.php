@@ -195,6 +195,48 @@ class PluginUpdateTest extends TestCase {
 	}
 
 	/**
+	 * 2.x only wrote `antispambee_db_version` from its settings page, so legacy settings without
+	 * a recorded revision still have to be migrated instead of being treated as a fresh install.
+	 *
+	 * @return void
+	 */
+	public function test_legacy_options_without_a_db_version_are_migrated(): void {
+		$this->stub_options(
+			[
+				'antispam_bee' => [ 'regexp_check' => 1 ],
+			]
+		);
+
+		// The oldest revision also runs the 1.01 cleanup query.
+		$GLOBALS['wpdb'] = new class() {
+			public $commentmeta = 'wp_commentmeta';
+
+			public function query( $query ) {
+				return 0;
+			}
+		};
+
+		PluginUpdate::maybe_run_plugin_updated_logic();
+
+		$this->assertArrayHasKey( Settings::OPTION_NAME, $this->written_options );
+		$this->assertSame( '1.0', $this->written_options[ PluginUpdate::MIGRATION_NOTICE_OPTION_NAME ] );
+	}
+
+	/**
+	 * A fresh install has neither a revision nor legacy settings, so nothing is migrated.
+	 *
+	 * @return void
+	 */
+	public function test_fresh_install_runs_no_migration(): void {
+		$this->stub_options( [] );
+
+		PluginUpdate::maybe_run_plugin_updated_logic();
+
+		$this->assertArrayNotHasKey( Settings::OPTION_NAME, $this->written_options );
+		$this->assertArrayNotHasKey( PluginUpdate::MIGRATION_NOTICE_OPTION_NAME, $this->written_options );
+	}
+
+	/**
 	 * Legacy options that are present and enabled are migrated as enabled, and keys that are
 	 * absent from the legacy array are migrated as disabled rather than raising a warning.
 	 *

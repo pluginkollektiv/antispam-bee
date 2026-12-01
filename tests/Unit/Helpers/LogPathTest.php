@@ -22,6 +22,11 @@ define( 'ASB_TEST_LOG_TRUE', true );
 define( 'ASB_TEST_LOG_FALSE', false );
 define( 'ASB_TEST_LOG_EMPTY', '' );
 define( 'ASB_TEST_LOG_PATH', '/var/log/antispam-bee.log' );
+define( 'ASB_TEST_LOG_STRING_TRUE', 'TRUE' );
+define( 'ASB_TEST_LOG_STRING_ONE', '1' );
+define( 'ASB_TEST_LOG_RELATIVE', 'asb-spam.log' );
+define( 'ASB_TEST_LOG_WINDOWS', 'C:\\logs\\antispam-bee.log' );
+define( 'ASB_TEST_LOG_WINDOWS_SLASHES', 'C:/logs/antispam-bee.log' );
 define( 'ASB_TEST_DIR', '/srv/logs' );
 define( 'ASB_TEST_DIR_TRAILING', '/srv/logs/' );
 define( 'ASB_TEST_DIR_EMPTY', '' );
@@ -96,6 +101,54 @@ class LogPathTest extends TestCase {
 
 		$this->assertSame( '/srv/logs/asb-spam.' . LogPath::suffix( 'asb-spam' ) . '.log', $path );
 		$this->assertMatchesRegularExpression( '#/asb-spam\.[0-9a-f]{12}\.log$#', (string) $path );
+	}
+
+	/**
+	 * Constants set from environment variables are strings, so `'true'` and `'1'` turn the log
+	 * on with a generated name, as core does for `WP_DEBUG_LOG`, instead of becoming relative
+	 * file names in the web root.
+	 *
+	 * @return void
+	 */
+	public function test_true_and_one_as_strings_generate_a_salted_name(): void {
+		$expected = '/srv/logs/asb-spam.' . LogPath::suffix( 'asb-spam' ) . '.log';
+
+		$this->assertSame( $expected, LogPath::resolve( 'ASB_TEST_LOG_STRING_TRUE', 'ASB_TEST_DIR', 'asb-spam' ) );
+		$this->assertSame( $expected, LogPath::resolve( 'ASB_TEST_LOG_STRING_ONE', 'ASB_TEST_DIR', 'asb-spam' ) );
+	}
+
+	/**
+	 * A relative path would resolve against the working directory, which is the web root
+	 * during a comment submission, so it turns the log off.
+	 *
+	 * @return void
+	 */
+	public function test_relative_path_disables_the_log(): void {
+		$this->assertNull( LogPath::resolve( 'ASB_TEST_LOG_RELATIVE', 'ASB_TEST_DIR', 'asb-spam' ) );
+	}
+
+	/**
+	 * A Windows drive path written with forward slashes is absolute too.
+	 *
+	 * @return void
+	 */
+	public function test_windows_path_with_forward_slashes_is_used_verbatim(): void {
+		$this->assertSame(
+			'C:/logs/antispam-bee.log',
+			LogPath::resolve( 'ASB_TEST_LOG_WINDOWS_SLASHES', 'ASB_TEST_DIR', 'asb-spam' )
+		);
+	}
+
+	/**
+	 * An absolute Windows path is used verbatim.
+	 *
+	 * @return void
+	 */
+	public function test_windows_absolute_path_is_used_verbatim(): void {
+		$this->assertSame(
+			'C:\\logs\\antispam-bee.log',
+			LogPath::resolve( 'ASB_TEST_LOG_WINDOWS', 'ASB_TEST_DIR', 'asb-spam' )
+		);
 	}
 
 	/**
@@ -211,6 +264,20 @@ class LogPathTest extends TestCase {
 
 		$this->assertTrue( LogPath::is_writable( $dir . '/does-not-exist.log' ) );
 		$this->assertFalse( LogPath::is_writable( $dir . '/missing-dir/nope.log' ) );
+
+		rmdir( $dir );
+	}
+
+	/**
+	 * A path that points to a directory cannot be appended to, however writable it is.
+	 *
+	 * @return void
+	 */
+	public function test_directory_is_not_a_writable_log_file(): void {
+		$dir = sys_get_temp_dir() . '/asb-logpath-' . uniqid();
+		mkdir( $dir );
+
+		$this->assertFalse( LogPath::is_writable( $dir ) );
 
 		rmdir( $dir );
 	}

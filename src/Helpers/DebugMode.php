@@ -39,7 +39,7 @@ class DebugMode {
 
 		$log_file = static::get_log_file();
 
-		if ( null === $log_file ) {
+		if ( null === $log_file || ! LogPath::is_writable( $log_file ) ) {
 			return;
 		}
 

@@ -169,6 +169,19 @@ class PluginUpdate {
 		$migrated_from   = null;
 
 		/*
+		 * 2.x only recorded its revision when an admin opened its settings page, so a
+		 * configured 2.x site can have legacy settings but no revision at all. Treat that
+		 * as the oldest revision rather than as a fresh install, or the settings would
+		 * silently be replaced by the defaults.
+		 */
+		if ( null === $version_from_db ) {
+			$legacy_options = get_option( 'antispam_bee' );
+			if ( is_array( $legacy_options ) && ! empty( $legacy_options ) ) {
+				$version_from_db = '1.0';
+			}
+		}
+
+		/*
 		 * `null` is a fresh install, which has nothing to migrate. A recorded revision
 		 * that is not a scalar cannot be compared against at all, and since the version
 		 * write below no longer happens first, retrying such a value would now fatal on
@@ -403,7 +416,7 @@ class PluginUpdate {
 	 * @return void
 	 */
 	protected static function run_migration_steps( string $version_from_db ): void {
-		if ( $version_from_db < 1.01 ) {
+		if ( (float) $version_from_db < 1.01 ) {
 			global $wpdb;
 
 			// In Version 2.9 the IP of the commenter was saved as a hash. We reverted this solution.
@@ -420,7 +433,7 @@ class PluginUpdate {
 		}
 
 		// DB version was raised in ASB 2.10.0 to 1.02.
-		if ( $version_from_db < 1.02 ) {
+		if ( (float) $version_from_db < 1.02 ) {
 			// Update option names.
 			$options = get_option( 'antispam_bee' );
 			if ( isset( $options['country_black'] ) ) {
