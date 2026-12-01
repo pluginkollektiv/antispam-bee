@@ -223,7 +223,7 @@ class Honeypot {
 							if ( ! self::is_amp() ) {
 								$id_script = sprintf(
 									'<script data-noptimize>document.getElementById("%1$s").setAttribute( "id", "a%2$s" );document.getElementById("%3$s").setAttribute( "id", "%1$s" );</script>',
-									$honeypot_id,
+									esc_js( $honeypot_id ),
 									esc_js( substr( md5( (string) time() ), 0, 31 ) ),
 									esc_js( self::get_secret_id_for_post() )
 								);

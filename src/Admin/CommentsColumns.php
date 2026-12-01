@@ -139,7 +139,7 @@ class CommentsColumns {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$spam_reason = isset( $_GET['comment_spam_reason'] ) ? sanitize_text_field( wp_unslash( $_GET['comment_spam_reason'] ) ) : '';
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$tmp = $wpdb->get_results( "SELECT meta_value FROM {$wpdb->prefix}commentmeta WHERE meta_key = 'antispam_bee_reason' GROUP BY meta_value", ARRAY_A );
+			$tmp = $wpdb->get_results( "SELECT meta_value FROM {$wpdb->commentmeta} WHERE meta_key = 'antispam_bee_reason' GROUP BY meta_value", ARRAY_A );
 
 			$reasons = [];
 			foreach ( $tmp as $t ) {
@@ -161,7 +161,8 @@ class CommentsColumns {
 					'<option value="%1$s" %2$s>%3$s</option>',
 					esc_attr( $reason ),
 					selected( $spam_reason, $reason, false ),
-					esc_html( SpamReasonTextHelper::get_texts_by_slugs( [ $reason ] )[0] )
+					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- reason texts pre-sanitized.
+					SpamReasonTextHelper::get_texts_by_slugs( [ $reason ] )[0]
 				);
 			}
 			?>

@@ -19,9 +19,12 @@ class LogPath {
 	 * `WP_DEBUG_LOG`:
 	 *
 	 * - undefined, `false` or an empty string — the log is off
-	 * - `true` — on, written to a generated file name inside the directory constant, or
-	 *   `WP_CONTENT_DIR` when that is unset
-	 * - a string — on, written to exactly that path
+	 * - `true`, or the strings `'true'` and `'1'` as core accepts them for `WP_DEBUG_LOG` — on,
+	 *   written to a generated file name inside the directory constant, or `WP_CONTENT_DIR`
+	 *   when that is unset
+	 * - an absolute path — on, written to exactly that path
+	 * - any other string — off. A relative path would resolve against the working directory,
+	 *   which during a comment submission is the publicly served web root
 	 *
 	 * A generated name carries a salted suffix, because the default directory is usually
 	 * served publicly and both logs contain personal data. An explicit path is used verbatim
@@ -41,8 +44,16 @@ class LogPath {
 
 		$value = constant( $log_constant );
 
+		/*
+		 * Constants set from environment variables are always strings, so `'true'` and `'1'`
+		 * have to mean the same as `true`, or they would be taken as relative file names.
+		 */
+		if ( is_string( $value ) && in_array( strtolower( $value ), [ 'true', '1' ], true ) ) {
+			$value = true;
+		}
+
 		if ( is_string( $value ) ) {
-			return '' === $value ? null : $value;
+			return '' !== $value && self::is_absolute( $value ) ? $value : null;
 		}
 
 		if ( true !== $value ) {
@@ -50,6 +61,20 @@ class LogPath {
 		}
 
 		return self::generate( $dir_constant, $prefix, $dated );
+	}
+
+	/**
+	 * Whether a path is absolute.
+	 *
+	 * Core's `path_is_absolute()` only knows Windows drive paths written with a backslash,
+	 * but `C:/logs/asb.log` is just as common in `wp-config.php`.
+	 *
+	 * @param string $path Path to check.
+	 *
+	 * @return bool Whether the path is absolute.
+	 */
+	private static function is_absolute( string $path ): bool {
+		return path_is_absolute( $path ) || 1 === preg_match( '#^[a-zA-Z]:/#', $path );
 	}
 
 	/**
@@ -134,7 +159,7 @@ class LogPath {
 	public static function is_writable( string $path ): bool {
 		// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- WP_Filesystem cannot perform an atomic FILE_APPEND | LOCK_EX write to the log file.
 		if ( file_exists( $path ) ) {
-			return is_writable( $path );
+			return ! is_dir( $path ) && is_writable( $path );
 		}
 
 		return is_writable( dirname( $path ) );

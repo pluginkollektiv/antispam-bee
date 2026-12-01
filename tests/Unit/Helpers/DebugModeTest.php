@@ -93,6 +93,19 @@ class DebugModeTest extends TestCase {
 	}
 
 	/**
+	 * A path that cannot be written to, such as a directory, is skipped instead of raising a
+	 * "Failed to open stream" warning on every logged message.
+	 */
+	public function test_log_skips_a_path_it_cannot_write_to(): void {
+		self::force_debug_mode( true );
+		InjectedDebugMode::$path = sys_get_temp_dir();
+
+		InjectedDebugMode::log( 'should not be written' );
+
+		self::assertDirectoryExists( sys_get_temp_dir() );
+	}
+
+	/**
 	 * Set up the test environment.
 	 *
 	 * @return void
