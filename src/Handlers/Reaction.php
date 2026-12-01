@@ -116,9 +116,14 @@ abstract class Reaction {
 			 * but before `pre_comment_approved`. With `$wp_error` set, it returns
 			 * instead of dying, and the pending verdict would apply to the next
 			 * comment created in the same request.
+			 *
+			 * A duplicate is always rejected once `comment_duplicate_trigger` fires.
+			 * `comment_flood_trigger` is not enough for a flood: it fires inside core's
+			 * own check, and a later `wp_is_comment_flood` filter can still let the
+			 * comment through. Only the final value of that filter decides.
 			 */
 			add_action( 'comment_duplicate_trigger', [ self::class, 'discard_verdict' ] );
-			add_action( 'comment_flood_trigger', [ self::class, 'discard_verdict' ] );
+			add_filter( 'wp_is_comment_flood', [ self::class, 'discard_verdict_of_flood' ], PHP_INT_MAX );
 
 			return $reaction;
 		}
@@ -166,9 +171,26 @@ abstract class Reaction {
 	public static function mark_as_spam() {
 		remove_filter( 'pre_comment_approved', [ self::class, 'mark_as_spam' ] );
 		remove_action( 'comment_duplicate_trigger', [ self::class, 'discard_verdict' ] );
-		remove_action( 'comment_flood_trigger', [ self::class, 'discard_verdict' ] );
+		remove_filter( 'wp_is_comment_flood', [ self::class, 'discard_verdict_of_flood' ], PHP_INT_MAX );
 
 		return 'spam';
+	}
+
+	/**
+	 * Drop the pending spam verdict if core rejects the comment as a flood.
+	 *
+	 * Runs last on `wp_is_comment_flood`, so it sees the decision core acts on.
+	 *
+	 * @param bool|mixed $is_flood Whether the comment is a flood.
+	 *
+	 * @return bool|mixed The unchanged value.
+	 */
+	public static function discard_verdict_of_flood( $is_flood ) {
+		if ( $is_flood ) {
+			self::discard_verdict();
+		}
+
+		return $is_flood;
 	}
 
 	/**
@@ -182,7 +204,7 @@ abstract class Reaction {
 	public static function discard_verdict(): void {
 		remove_filter( 'pre_comment_approved', [ self::class, 'mark_as_spam' ] );
 		remove_action( 'comment_duplicate_trigger', [ self::class, 'discard_verdict' ] );
-		remove_action( 'comment_flood_trigger', [ self::class, 'discard_verdict' ] );
+		remove_filter( 'wp_is_comment_flood', [ self::class, 'discard_verdict_of_flood' ], PHP_INT_MAX );
 		remove_action( 'wp_insert_comment', [ SaveReason::class, 'save_reasons' ] );
 		remove_action( 'wp_insert_comment', [ SendEmail::class, 'send_notification' ] );
 	}
