@@ -68,6 +68,9 @@
     * Fix: A spam verdict now only applies to the comment that was checked. Any other comment
       created later in the same request is no longer marked as spam, and the spam reasons and
       the notification email are no longer attached to a comment inserted before it
+    * Fix: The regular expression rule now also matches a host or URL written with the lookalike
+      characters a browser maps to ASCII before resolving it — the ideographic full stop in
+      `bit。ly`, for example, or fullwidth letters — which previously slipped past every pattern
 
 * **Deutsch**
     * Kompletter Code-Rewrite und Überarbeitung des Backend-User-Interfaces
@@ -141,6 +144,9 @@
       der später in derselben Anfrage erstellt wird, wird nicht mehr als Spam markiert, und die
       Spam-Gründe und die Benachrichtigungs-E-Mail landen nicht mehr bei einem Kommentar, der
       davor gespeichert wurde
+    * Fix: Die Regular-Expression-Regel erkennt nun auch einen Host oder eine URL, die mit Zeichen
+      geschrieben ist, die ein Browser vor dem Auflösen auf ASCII abbildet – etwa der ideografische
+      Punkt in `bit。ly` oder Vollbreite-Buchstaben –, womit sich bisher jedes Pattern umgehen ließ
 
 ### 2.11.12 ###
 
