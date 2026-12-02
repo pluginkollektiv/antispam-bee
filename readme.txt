@@ -353,7 +353,7 @@ For the complete changelog, check out our [GitHub repository](https://github.com
 == Upgrade Notice ==
 
 = 2.11.14 =
-Antispam Bee 3.0.0 is a complete rewrite and needs testers. Updating migrates your settings, so please try the pre-release on a staging site first: https://pluginkollektiv.org/antispam-bee-3-0-0-pre-release/
+Antispam Bee 3.0.0 is a complete rewrite and needs testers. Updating migrates your settings, so please try the pre-release on a staging site first: https://github.com/pluginkollektiv/antispam-bee/wiki/en-Pre-release
 
 = 2.11.5 =
 Instead of pre_comment_user_ip you need to use our new filter antispam_bee_trusted_ip to send the correct IP address

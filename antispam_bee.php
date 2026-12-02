@@ -1153,8 +1153,8 @@ class Antispam_Bee {
 			'antispam_bee_dismiss_prerelease_notice'
 		);
 
-		/* translators: Do not translate this URL, keep the English one. Only replace it if an announcement post in your language exists - so far there is only an English and a German post. */
-		$announcement_url = __( 'https://pluginkollektiv.org/antispam-bee-3-0-0-pre-release/', 'antispam-bee' );
+		/* translators: Do not translate this URL, keep the English one. Only replace it if the wiki has a page in your language - so far there is only the German one: https://github.com/pluginkollektiv/antispam-bee/wiki/de-Vorabversion */
+		$announcement_url = __( 'https://github.com/pluginkollektiv/antispam-bee/wiki/en-Pre-release', 'antispam-bee' );
 
 		echo '<div class="notice notice-info">';
 
