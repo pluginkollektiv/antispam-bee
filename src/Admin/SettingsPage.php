@@ -143,6 +143,11 @@ class SettingsPage {
 		}
 		$this->tabs = $tabs;
 
+		// A stale or edited `tab` parameter would otherwise leave every panel hidden.
+		if ( ! isset( $this->tabs[ $this->active_tab ] ) ) {
+			$this->active_tab = 'general';
+		}
+
 		$this->populate_tabs();
 
 		// Register sections for all tabs.
@@ -257,7 +262,7 @@ class SettingsPage {
 						<div class="ab-action-row">
 							<?php submit_button(); ?>
 
-							<?php if ( 'general' === $this->active_tab ) : ?>
+							<?php if ( 'general' === $tab->get_slug() ) : ?>
 								<nav class="ab-help-links" aria-label="<?php echo esc_attr__( 'Plugin resources', 'antispam-bee' ); ?>">
 									<ul>
 										<li>
