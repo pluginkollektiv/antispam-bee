@@ -217,6 +217,27 @@ abstract class Reaction {
 	 * @param WP_Comment $comment    Comment object.
 	 */
 	public static function handle_comment_status_changes( $new_status, $old_status, WP_Comment $comment ): void {
+		/*
+		 * Trashing a spam comment and restoring it again is not a verdict, so the
+		 * reason has to survive the round trip instead of being replaced by "marked
+		 * manually". A comment that leaves the trash for any other status loses it.
+		 */
+		if ( 'trash' === $new_status ) {
+			return;
+		}
+
+		if ( 'trash' === $old_status ) {
+			$comment_id = (int) $comment->comment_ID;
+
+			if ( 'spam' !== $new_status ) {
+				delete_comment_meta( $comment_id, 'antispam_bee_reason' );
+			} elseif ( '' === get_comment_meta( $comment_id, 'antispam_bee_reason', true ) ) {
+				update_comment_meta( $comment_id, 'antispam_bee_reason', 'asb-marked-manually' );
+			}
+
+			return;
+		}
+
 		if ( 'spam' === $new_status && 'spam' !== $old_status ) {
 			update_comment_meta( (int) $comment->comment_ID, 'antispam_bee_reason', 'asb-marked-manually' );
 
