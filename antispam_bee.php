@@ -1140,7 +1140,7 @@ class Antispam_Bee {
 	 * @return void
 	 */
 	public static function print_prerelease_notice() {
-		if ( ! current_user_can( 'activate_plugins' ) ) {
+		if ( ! current_user_can( 'install_plugins' ) ) {
 			return;
 		}
 
@@ -1189,13 +1189,13 @@ class Antispam_Bee {
 	 * @return void
 	 */
 	public static function dismiss_prerelease_notice() {
-		// phpcs:disable WordPress.CSRF.NonceVerification.NoNonceVerification
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
 		if ( empty( $_GET['antispam_bee_dismiss_prerelease_notice'] ) ) {
 			return;
 		}
-		// phpcs:enable WordPress.CSRF.NonceVerification.NoNonceVerification
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-		if ( ! current_user_can( 'activate_plugins' ) ) {
+		if ( ! current_user_can( 'install_plugins' ) ) {
 			return;
 		}
 
