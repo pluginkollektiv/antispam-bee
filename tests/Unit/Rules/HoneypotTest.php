@@ -203,6 +203,44 @@ class HoneypotTest extends AbstractRuleTestCase {
 	}
 
 	/**
+	 * A decoy posted as an array (`comment[]=…`) cannot come from the rendered form. It is
+	 * flagged like a filled-in decoy, without an "Array to string conversion" warning.
+	 */
+	public function test_decoy_posted_as_an_array_is_flagged_without_a_warning() {
+		global $_POST;
+		global $_SERVER;
+
+		stubs(
+			[
+				'esc_url_raw'  => function ( string $url ) {
+					return $url;
+				},
+				'is_feed'      => false,
+				'is_trackback' => false,
+				'wp_parse_url' => 'parse_url',
+				'wp_unslash'   => function ( $value ) {
+					return $value;
+				},
+			]
+		);
+		$this->stub_honeypot_setting( 'on' );
+		$honeypot_helper = mock( 'overload:' . \AntispamBee\Helpers\Honeypot::class );
+		$honeypot_helper->allows( 'get_secret_name_for_post' )->andReturns( 'd7dcf95a06' );
+		$honeypot_helper->allows( 'injection_observed' )->andReturns( true );
+
+		$_SERVER = [ 'SCRIPT_NAME' => '/wp-comments-post.php' ];
+		$_POST   = [
+			'd7dcf95a06' => 'Bot text',
+			'comment'    => [ 'x' ],
+		];
+
+		Honeypot::precheck();
+
+		self::assertSame( 'Bot text', $_POST['comment'] );
+		self::assertSame( 1, $_POST['ab_spam__hidden_field'] ?? null );
+	}
+
+	/**
 	 * Turning the honeypot off must not strand forms it already rewrote. The
 	 * un-swap is repair, not judgement, so it has to happen even when the rule
 	 * casts no verdict.

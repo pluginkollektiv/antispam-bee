@@ -235,9 +235,10 @@ class Honeypot extends ControllableBase implements SpamReason {
 		 * Compared against the empty string rather than with `empty()`, which
 		 * treats the string "0" as empty — a form filler that writes 0 into every
 		 * field it does not recognise would otherwise pass the decoy untouched.
-		 * Whitespace still counts as filled in, as it did before.
+		 * Whitespace still counts as filled in, as it did before. A non-string value,
+		 * such as an array posted as `comment[]`, cannot come from the form either.
 		 */
-		if ( is_null( $hidden_field ) || '' !== (string) $hidden_field ) {
+		if ( ! is_string( $hidden_field ) || '' !== $hidden_field ) {
 			$_POST['ab_spam__hidden_field'] = 1;
 		}
 	}
