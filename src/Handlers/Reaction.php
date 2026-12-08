@@ -64,11 +64,15 @@ abstract class Reaction {
 	/**
 	 * Process a reaction.
 	 *
-	 * @param array<string, mixed> $reaction Reaction to process.
+	 * @param mixed $reaction Reaction to process.
 	 *
-	 * @return array<string, mixed> Processed reaction.
+	 * @return mixed Processed reaction.
 	 */
-	public static function process( array $reaction ): array {
+	public static function process( $reaction ) {
+		if ( ! is_array( $reaction ) ) {
+			return $reaction;
+		}
+
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		$rules   = new Rules( static::$reaction_type );
 		$payload = static::build_payload( $reaction );

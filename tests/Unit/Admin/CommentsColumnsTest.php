@@ -91,15 +91,20 @@ class CommentsColumnsTest extends TestCase {
 
 	/**
 	 * `apply_filters()` pipes each callback's return value into the next one, so a
-	 * callback from another plugin that returns `null` on `manage_edit-comments_columns`
-	 * hands `null` to this method. That must not end in a `TypeError`.
+	 * callback from another plugin that returns something other than an array on
+	 * `manage_edit-comments_columns` hands that value to this method. That must
+	 * not end in a `TypeError`.
 	 *
 	 * @return void
 	 */
-	public function test_null_columns_from_an_earlier_filter_callback_does_not_fatal(): void {
+	public function test_non_array_columns_from_an_earlier_filter_callback_does_not_fatal(): void {
 		$this->assertSame(
 			[ 'antispam_bee_reason' => 'Spam Reason' ],
 			CommentsColumns::register_plugin_columns( null )
+		);
+		$this->assertSame(
+			[ 'antispam_bee_reason' => 'Spam Reason' ],
+			CommentsColumns::register_plugin_columns( 'not an array' )
 		);
 	}
 
@@ -108,10 +113,14 @@ class CommentsColumnsTest extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_null_sortable_columns_from_an_earlier_filter_callback_does_not_fatal(): void {
+	public function test_non_array_sortable_columns_from_an_earlier_filter_callback_does_not_fatal(): void {
 		$this->assertSame(
 			[ 'antispam_bee_reason' => 'antispam_bee_reason' ],
 			CommentsColumns::register_sortable_columns( null )
+		);
+		$this->assertSame(
+			[ 'antispam_bee_reason' => 'antispam_bee_reason' ],
+			CommentsColumns::register_sortable_columns( 'not an array' )
 		);
 	}
 }

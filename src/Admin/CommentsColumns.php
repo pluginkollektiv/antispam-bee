@@ -52,12 +52,14 @@ class CommentsColumns {
 	/**
 	 * Register plugin columns on the comments screen.
 	 *
-	 * @param array<string, string>|null $columns An array with existing columns.
+	 * @param mixed $columns An array with existing columns.
 	 *
 	 * @return  array<string, string> An array with extended columns.
 	 */
-	public static function register_plugin_columns( ?array $columns ): array {
-		$columns = $columns ?? [];
+	public static function register_plugin_columns( $columns ): array {
+		if ( ! is_array( $columns ) ) {
+			$columns = [];
+		}
 
 		return array_merge(
 			$columns,
@@ -96,12 +98,14 @@ class CommentsColumns {
 	/**
 	 * Register plugin sortable columns on comments screen.
 	 *
-	 * @param array<string, string>|null $columns Registered columns.
+	 * @param mixed $columns Registered columns.
 	 *
 	 * @return  array<string, string> Columns with AB field.
 	 */
-	public static function register_sortable_columns( ?array $columns ): array {
-		$columns = $columns ?? [];
+	public static function register_sortable_columns( $columns ): array {
+		if ( ! is_array( $columns ) ) {
+			$columns = [];
+		}
 
 		$columns['antispam_bee_reason'] = 'antispam_bee_reason';
 

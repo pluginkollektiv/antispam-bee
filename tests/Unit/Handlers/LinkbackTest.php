@@ -176,4 +176,19 @@ class LinkbackTest extends TestCase {
 		self::assertSame( '', $payload['body'] );
 		self::assertSame( '', $payload['url'] );
 	}
+
+	/**
+	 * `apply_filters()` pipes each callback's return value into the next one on
+	 * `preprocess_comment`, so a callback from another plugin that returns
+	 * something other than an array hands that value to this method. There is no
+	 * safe way to repair an unrecognized value into a linkback, so it must be
+	 * handed back unchanged instead of fatal-ing or being processed as if it were
+	 * a real linkback.
+	 *
+	 * @return void
+	 */
+	public function test_non_array_reaction_from_an_earlier_filter_callback_is_left_untouched(): void {
+		self::assertNull( Linkback::process( null ) );
+		self::assertSame( 'not an array', Linkback::process( 'not an array' ) );
+	}
 }

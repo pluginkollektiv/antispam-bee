@@ -56,11 +56,15 @@ class Comment extends Reaction {
 	/**
 	 * Process a comment.
 	 *
-	 * @param array<string, mixed> $reaction Comment to process.
+	 * @param mixed $reaction Comment to process.
 	 *
-	 * @return array<string, mixed> Processed comment.
+	 * @return mixed Processed comment.
 	 */
-	public static function process( array $reaction ): array {
+	public static function process( $reaction ) {
+		if ( ! is_array( $reaction ) ) {
+			return $reaction;
+		}
+
 		$prepared = self::prepare_for_verification( $reaction );
 
 		if ( null === $prepared ) {

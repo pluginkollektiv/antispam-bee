@@ -27,11 +27,15 @@ class Linkback extends Reaction {
 	/**
 	 * Process a linkback.
 	 *
-	 * @param array<string, mixed> $reaction Linkback to process.
+	 * @param mixed $reaction Linkback to process.
 	 *
-	 * @return array<string, mixed> Processed linkback.
+	 * @return mixed Processed linkback.
 	 */
-	public static function process( array $reaction ): array {
+	public static function process( $reaction ) {
+		if ( ! is_array( $reaction ) ) {
+			return $reaction;
+		}
+
 		if ( ! ContentTypeHelper::reaction_is_one_of( $reaction, [ 'pingback', 'trackback', 'pings' ], 'linkback' ) ) {
 			return $reaction;
 		}

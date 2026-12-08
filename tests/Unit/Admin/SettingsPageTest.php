@@ -18,12 +18,13 @@ class SettingsPageTest extends TestCase {
 
 	/**
 	 * `apply_filters()` pipes each callback's return value into the next one, so a
-	 * callback from another plugin that returns `null` on `plugin_action_links_*`
-	 * hands `null` to this method. That must not end in a `TypeError`.
+	 * callback from another plugin that returns something other than an array on
+	 * `plugin_action_links_*` hands that value to this method. That must not end
+	 * in a `TypeError`.
 	 *
 	 * @return void
 	 */
-	public function test_null_action_links_from_an_earlier_filter_callback_does_not_fatal(): void {
+	public function test_non_array_action_links_from_an_earlier_filter_callback_does_not_fatal(): void {
 		when( 'current_user_can' )->justReturn( true );
 		stubs(
 			[
@@ -33,10 +34,10 @@ class SettingsPageTest extends TestCase {
 			]
 		);
 
-		$this->assertSame(
-			[ '<a href="https://example.org/wp-admin/options-general.php?page=antispam_bee">Settings</a>' ],
-			( new SettingsPage() )->add_action_links( null )
-		);
+		$expected = [ '<a href="https://example.org/wp-admin/options-general.php?page=antispam_bee">Settings</a>' ];
+
+		$this->assertSame( $expected, ( new SettingsPage() )->add_action_links( null ) );
+		$this->assertSame( $expected, ( new SettingsPage() )->add_action_links( 'not an array' ) );
 	}
 
 	/**
@@ -44,8 +45,9 @@ class SettingsPageTest extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_null_row_meta_on_another_plugin_row_does_not_fatal(): void {
+	public function test_non_array_row_meta_on_another_plugin_row_does_not_fatal(): void {
 		$this->assertSame( [], ( new SettingsPage() )->add_row_meta( null, 'akismet/akismet.php' ) );
+		$this->assertSame( [], ( new SettingsPage() )->add_row_meta( 'not an array', 'akismet/akismet.php' ) );
 	}
 
 	/**
@@ -53,11 +55,13 @@ class SettingsPageTest extends TestCase {
 	 *
 	 * @return void
 	 */
-	public function test_null_row_meta_on_this_plugin_row_does_not_fatal(): void {
-		$links = ( new SettingsPage() )->add_row_meta( null, plugin_basename( \AntispamBee\MAIN_PLUGIN_FILE ) );
+	public function test_non_array_row_meta_on_this_plugin_row_does_not_fatal(): void {
+		foreach ( [ null, 'not an array' ] as $links ) {
+			$result = ( new SettingsPage() )->add_row_meta( $links, plugin_basename( \AntispamBee\MAIN_PLUGIN_FILE ) );
 
-		$this->assertCount( 2, $links );
-		$this->assertStringContainsString( '>Donate</a>', $links[0] );
-		$this->assertStringContainsString( '>Support</a>', $links[1] );
+			$this->assertCount( 2, $result );
+			$this->assertStringContainsString( '>Donate</a>', $result[0] );
+			$this->assertStringContainsString( '>Support</a>', $result[1] );
+		}
 	}
 }
