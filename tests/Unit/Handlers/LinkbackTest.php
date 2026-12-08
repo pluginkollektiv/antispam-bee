@@ -5,6 +5,7 @@ namespace AntispamBee\Tests\Unit\Handlers;
 use AntispamBee\Handlers\Linkback;
 use Yoast\WPTestUtils\BrainMonkey\TestCase;
 
+use function Brain\Monkey\Functions\stubs;
 use function Brain\Monkey\Functions\when;
 
 /**
@@ -175,5 +176,79 @@ class LinkbackTest extends TestCase {
 		self::assertSame( '', $payload['author'] );
 		self::assertSame( '', $payload['body'] );
 		self::assertSame( '', $payload['url'] );
+	}
+
+	/**
+	 * Stub everything `Linkback::process()` needs to reach a "not spam" verdict
+	 * without any registered rule, so the IP handling can be asserted on the
+	 * reaction it hands back unchanged.
+	 *
+	 * @return void
+	 */
+	private function stub_process_dependencies(): void {
+		stubs(
+			[
+				'wp_unslash'    => function ( $value ) {
+					return $value;
+				},
+				'wp_parse_url'  => 'parse_url',
+				'wp_installing' => false,
+				// Both report the same version, so PluginUpdate sees the DB as already
+				// current and skips the migration logic this test has no reason to run.
+				'get_option'    => '0.0.0-test',
+				'get_file_data' => [ 'Version' => '0.0.0-test' ],
+			]
+		);
+		when( 'apply_filters' )->alias(
+			function ( $hook, $value = null ) {
+				return $value;
+			}
+		);
+	}
+
+	/**
+	 * A linkback is not a public submission's REMOTE_ADDR re-resolved for no reason:
+	 * when IpHelper::get_client_ip() returns '' (REMOTE_ADDR is set but not a valid
+	 * IP, e.g. a zone-scoped IPv6 address), the IP core already stored must survive,
+	 * mirroring Comment::prepare_for_verification()'s same guard.
+	 *
+	 * @return void
+	 */
+	public function test_process_does_not_clobber_a_valid_ip_with_an_empty_one(): void {
+		$this->stub_process_dependencies();
+		$_SERVER['REMOTE_ADDR'] = 'fe80::1%eth0';
+
+		$result = Linkback::process(
+			[
+				'comment_type'      => 'trackback',
+				'comment_author_IP' => '203.0.113.9',
+			]
+		);
+
+		self::assertSame(
+			'203.0.113.9',
+			$result['comment_author_IP'],
+			'A valid IP must not be clobbered with an empty string'
+		);
+	}
+
+	/**
+	 * An IP supplied by the caller (importer, migration) that does not match
+	 * REMOTE_ADDR must survive untouched.
+	 *
+	 * @return void
+	 */
+	public function test_process_keeps_a_supplied_ip_that_differs_from_remote_addr(): void {
+		$this->stub_process_dependencies();
+		$_SERVER['REMOTE_ADDR'] = '192.0.2.100';
+
+		$result = Linkback::process(
+			[
+				'comment_type'      => 'trackback',
+				'comment_author_IP' => '198.51.100.7',
+			]
+		);
+
+		self::assertSame( '198.51.100.7', $result['comment_author_IP'], 'A supplied IP must not be overwritten' );
 	}
 }

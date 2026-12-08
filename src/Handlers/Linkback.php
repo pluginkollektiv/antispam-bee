@@ -40,7 +40,24 @@ class Linkback extends Reaction {
 			return $reaction;
 		}
 
-		$reaction['comment_author_IP'] = IpHelper::get_client_ip();
+		/*
+		 * Re-resolved whenever the caller did not supply one, or supplied exactly what
+		 * core already filled in from REMOTE_ADDR before this runs - mirrors the guard
+		 * in Comment::prepare_for_verification(). An unusable REMOTE_ADDR is left alone
+		 * rather than written back as an empty string: IpHelper::get_client_ip() returns
+		 * '' for anything FILTER_VALIDATE_IP rejects, such as a zone-scoped IPv6 address,
+		 * and storing that would drop an IP core would have kept.
+		 */
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.InputNotValidated
+		$remote_addr = isset( $_SERVER['REMOTE_ADDR'] ) ? wp_unslash( $_SERVER['REMOTE_ADDR'] ) : null;
+
+		if ( empty( $reaction['comment_author_IP'] ) || $reaction['comment_author_IP'] === $remote_addr ) {
+			$client_ip = IpHelper::get_client_ip();
+
+			if ( '' !== $client_ip ) {
+				$reaction['comment_author_IP'] = $client_ip;
+			}
+		}
 
 		return parent::process( $reaction );
 	}
