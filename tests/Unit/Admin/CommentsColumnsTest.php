@@ -88,4 +88,30 @@ class CommentsColumnsTest extends TestCase {
 		$this->assertStringContainsString( '>Unknown rule: a&amp;b</option>', $output );
 		$this->assertStringNotContainsString( '&amp;amp;', $output );
 	}
+
+	/**
+	 * `apply_filters()` pipes each callback's return value into the next one, so a
+	 * callback from another plugin that returns `null` on `manage_edit-comments_columns`
+	 * hands `null` to this method. That must not end in a `TypeError`.
+	 *
+	 * @return void
+	 */
+	public function test_null_columns_from_an_earlier_filter_callback_does_not_fatal(): void {
+		$this->assertSame(
+			[ 'antispam_bee_reason' => 'Spam Reason' ],
+			CommentsColumns::register_plugin_columns( null )
+		);
+	}
+
+	/**
+	 * Same as above for `manage_edit-comments_sortable_columns`.
+	 *
+	 * @return void
+	 */
+	public function test_null_sortable_columns_from_an_earlier_filter_callback_does_not_fatal(): void {
+		$this->assertSame(
+			[ 'antispam_bee_reason' => 'antispam_bee_reason' ],
+			CommentsColumns::register_sortable_columns( null )
+		);
+	}
 }
