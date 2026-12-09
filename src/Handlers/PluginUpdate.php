@@ -560,16 +560,20 @@ class PluginUpdate {
 	/**
 	 * Whether Antispam Bee 2.x injected the honeypot through output buffering.
 	 *
-	 * 2.x read `use_output_buffer` without a default and treated a missing value as
-	 * enabled, so a site installed before 2.10.0 — which introduced the setting and
-	 * stores `0` on activation — used output buffering without ever saving it.
+	 * 2.x used to read `use_output_buffer` without a default and treat a missing
+	 * value as enabled; that was a security bug (CVE pending), since it rewrote
+	 * untrusted, attacker-controlled markup anywhere on the page without the
+	 * site owner ever having opted in. A fixed 2.x release treats a missing value
+	 * as disabled, and migration mirrors that corrected default rather than the
+	 * old buggy one, so a site that never explicitly turned the option on does not
+	 * inherit it here either.
 	 *
 	 * @param array<string, mixed> $legacy_options The 2.x options.
 	 *
 	 * @return bool Whether output buffering was enabled.
 	 */
 	private static function legacy_output_buffer_enabled( array $legacy_options ): bool {
-		return ! isset( $legacy_options['use_output_buffer'] ) || 1 === (int) $legacy_options['use_output_buffer'];
+		return isset( $legacy_options['use_output_buffer'] ) && 1 === (int) $legacy_options['use_output_buffer'];
 	}
 
 	/**

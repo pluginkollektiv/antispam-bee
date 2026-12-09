@@ -758,8 +758,10 @@ class PluginUpdateTest extends TestCase {
 	}
 
 	/**
-	 * 2.x treated a missing `use_output_buffer` as enabled, so a site installed before
-	 * 2.10.0 used output buffering without having saved the setting.
+	 * 2.x used to treat a missing `use_output_buffer` as enabled, which rewrote
+	 * untrusted page markup without the site owner ever opting in. Migration
+	 * mirrors the corrected default, so a site installed before 2.10.0, which never
+	 * saved the setting, does not inherit it as enabled either.
 	 *
 	 * @dataProvider provide_legacy_output_buffer_values
 	 *
@@ -791,7 +793,7 @@ class PluginUpdateTest extends TestCase {
 	 */
 	public function provide_legacy_output_buffer_values(): array {
 		return [
-			'not set (installed before 2.10.0)' => [ [ 'regexp_check' => 1 ], 'on' ],
+			'not set (installed before 2.10.0)' => [ [ 'regexp_check' => 1 ], '' ],
 			'enabled'                           => [ [ 'use_output_buffer' => 1 ], 'on' ],
 			'enabled as a string'               => [ [ 'use_output_buffer' => '1' ], 'on' ],
 			'disabled'                          => [ [ 'use_output_buffer' => 0 ], '' ],
@@ -808,7 +810,7 @@ class PluginUpdateTest extends TestCase {
 		when( 'get_file_data' )->justReturn( [ 'Version' => '3.0.0-beta.4' ] );
 		$this->stub_options(
 			[
-				'antispam_bee'           => [ 'regexp_check' => 1 ],
+				'antispam_bee'           => [ 'use_output_buffer' => 1 ],
 				'antispam_bee_options'   => [ 'comment' => [ 'rule_asb_honeypot_active' => 'on' ] ],
 				'antispambee_db_version' => '3.0.0-beta.3',
 			]
@@ -855,6 +857,12 @@ class PluginUpdateTest extends TestCase {
 		$v3_options = [ 'comment' => [ 'rule_asb_honeypot_active' => 'on' ] ];
 
 		return [
+			'not set (installed before 2.10.0)' => [
+				[
+					'antispam_bee'         => [ 'regexp_check' => 1 ],
+					'antispam_bee_options' => $v3_options,
+				],
+			],
 			'disabled in 2.x'          => [
 				[
 					'antispam_bee'         => [ 'use_output_buffer' => 0 ],

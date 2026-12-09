@@ -58,15 +58,38 @@ class Honeypot extends ControllableBase implements SpamReason {
 	 * @return array<int, array<string, mixed>> The options.
 	 */
 	public static function get_options(): ?array {
+		$description = __( 'For comment forms that are not built with comment_form(), for example by a theme or page builder', 'antispam-bee' );
+		if ( ! static::output_buffering_available() ) {
+			$description .= ' ' . __( 'Requires WordPress 6.2 or higher.', 'antispam-bee' );
+		}
+
 		return [
 			[
 				'type'        => 'checkbox',
 				'option_name' => 'output_buffer',
 				'label'       => __( 'Inject through output buffering', 'antispam-bee' ),
-				'description' => __( 'For comment forms that are not built with comment_form(), for example by a theme or page builder', 'antispam-bee' ),
+				'description' => $description,
 				'sanitize'    => [ Sanitize::class, 'checkbox' ],
+				'disabled'    => ! static::output_buffering_available(),
 			],
 		];
+	}
+
+	/**
+	 * Whether the environment supports injecting the honeypot into a whole buffered
+	 * page.
+	 *
+	 * The whole-page rewrite has to locate the comment textarea in markup it does
+	 * not control (anything rendered on the page, including other users' stored
+	 * post content), so it relies on `WP_HTML_Tag_Processor` (available since
+	 * WordPress 6.2) to rename only a genuine `name`/`id` attribute. Earlier
+	 * WordPress versions do not get this rule at all, rather than falling back to
+	 * a less precise rewrite of untrusted markup.
+	 *
+	 * @return bool True if the environment can safely support output buffering.
+	 */
+	public static function output_buffering_available(): bool {
+		return class_exists( 'WP_HTML_Tag_Processor' );
 	}
 
 	/**
@@ -75,7 +98,8 @@ class Honeypot extends ControllableBase implements SpamReason {
 	 * @return bool True if output buffering is used.
 	 */
 	public static function uses_output_buffering(): bool {
-		return 'on' === Settings::get_option( static::get_option_name( 'output_buffer' ), ContentTypeHelper::COMMENT_TYPE );
+		return static::output_buffering_available()
+			&& 'on' === Settings::get_option( static::get_option_name( 'output_buffer' ), ContentTypeHelper::COMMENT_TYPE );
 	}
 
 	/**

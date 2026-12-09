@@ -184,6 +184,16 @@ class Honeypot {
 				 * failure is silent — the pattern still compiles and simply stops
 				 * matching, so the field is left without a honeypot.
 				 */
+
+				/*
+				 * Each attribute is matched as one complete, atomic token, with its
+				 * quoted value consumed as a whole. Without this, `id=`/`name=` could
+				 * match as free text sitting inside another attribute's already-open
+				 * quoted value -- the before/between groups would otherwise accept
+				 * any text up to the next `>`, quotes included.
+				 */
+				$attr_token = '(?:\s+[^\s=\/>]+(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'=<>]+))?)*';
+
 				$regex = str_replace(
 					[ '{{HONEYPOT_ID}}', '{{HONEYPOT_NAME}}' ],
 					// A field without an id can only be matched by the id-less alternative.
@@ -191,19 +201,19 @@ class Honeypot {
 					'/(?P<all>                                    (?# match the whole textarea tag )
 						<textarea                                        (?# the opening of the textarea and some optional attributes )
 						(                                                (?# match a id attribute followed by some optional ones and the name attribute )
-							(?P<before1>[^>]*)
-							(?P<id1>id=["\']?{{HONEYPOT_ID}}["\']?)
-							(?P<between1>[^>]*)
-							name=["\']?{{HONEYPOT_NAME}}["\']?
+							(?P<before1>' . $attr_token . ')
+							\s+(?P<id1>id=["\']?{{HONEYPOT_ID}}["\']?)
+							(?P<between1>' . $attr_token . ')
+							\s+name=["\']?{{HONEYPOT_NAME}}["\']?
 							|                                            (?# match same as before, but with the name attribute before the id attribute )
-							(?P<before2>[^>]*)
-							name=["\']?{{HONEYPOT_NAME}}["\']?
-							(?P<between2>[^>]*)
-							(?P<id2>id=["\']?{{HONEYPOT_ID}}["\']?)
+							(?P<before2>' . $attr_token . ')
+							\s+name=["\']?{{HONEYPOT_NAME}}["\']?
+							(?P<between2>' . $attr_token . ')
+							\s+(?P<id2>id=["\']?{{HONEYPOT_ID}}["\']?)
 							|                                            (?# match same as before, but with no id attribute )
-							(?P<before3>[^>]*)
-							name=["\']?{{HONEYPOT_NAME}}["\']?
-							(?P<between3>[^>]*)
+							(?P<before3>' . $attr_token . ')
+							\s+name=["\']?{{HONEYPOT_NAME}}["\']?
+							(?P<between3>' . $attr_token . ')
 						)
 						(?P<after>[^>]*)                                 (?# match any additional optional attributes )
 						>                                                (?# the closing of the textarea opening tag )
