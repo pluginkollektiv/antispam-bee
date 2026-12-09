@@ -217,15 +217,21 @@ abstract class Reaction {
 	 * @param WP_Comment $comment    Comment object.
 	 */
 	public static function handle_comment_status_changes( $new_status, $old_status, WP_Comment $comment ): void {
+		$comment_id = (int) $comment->comment_ID;
+
+		if ( $comment_id < 1 ) {
+			return;
+		}
+
 		if ( 'spam' === $new_status && 'spam' !== $old_status ) {
-			update_comment_meta( (int) $comment->comment_ID, 'antispam_bee_reason', 'asb-marked-manually' );
+			update_comment_meta( $comment_id, 'antispam_bee_reason', 'asb-marked-manually' );
 
 			return;
 		}
 
 		if ( 'spam' === $old_status && 'spam' !== $new_status ) {
 			delete_comment_meta(
-				(int) $comment->comment_ID,
+				$comment_id,
 				'antispam_bee_reason'
 			);
 		}
