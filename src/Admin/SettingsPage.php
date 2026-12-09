@@ -290,12 +290,14 @@ class SettingsPage {
 	/**
 	 * Add a Settings link to the plugin action links.
 	 *
-	 * @param array<int|string, string>|null $links Existing action links.
+	 * @param mixed $links Existing action links.
 	 *
 	 * @return array<int|string, string> Modified action links.
 	 */
-	public function add_action_links( ?array $links ): array {
-		$links = $links ?? [];
+	public function add_action_links( $links ): array {
+		if ( ! is_array( $links ) ) {
+			$links = [];
+		}
 
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return $links;
@@ -312,13 +314,15 @@ class SettingsPage {
 	/**
 	 * Add Donate and Support links to the plugin row meta.
 	 *
-	 * @param array<int|string, string>|null $links Existing row meta links.
-	 * @param string                         $file  Plugin basename of the current row.
+	 * @param mixed  $links Existing row meta links.
+	 * @param string $file  Plugin basename of the current row.
 	 *
 	 * @return array<int|string, string> Modified row meta links.
 	 */
-	public function add_row_meta( ?array $links, string $file ): array {
-		$links = $links ?? [];
+	public function add_row_meta( $links, string $file ): array {
+		if ( ! is_array( $links ) ) {
+			$links = [];
+		}
 
 		if ( plugin_basename( MAIN_PLUGIN_FILE ) !== $file ) {
 			return $links;

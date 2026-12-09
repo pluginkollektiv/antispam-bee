@@ -29,11 +29,15 @@ class DashboardWidgets {
 	/**
 	 * Display the spam counts on the dashboard.
 	 *
-	 * @param string[] $items Initial array with dashboard items.
+	 * @param mixed $items Initial array with dashboard items.
 	 *
-	 * @return  string[] Merged array with dashboard items.
+	 * @return string[] Merged array with dashboard items.
 	 */
-	public static function add_dashboard_count( array $items = [] ): array {
+	public static function add_dashboard_count( $items = [] ): array {
+		if ( ! is_array( $items ) ) {
+			$items = [];
+		}
+
 		if ( ! current_user_can( 'manage_options' ) || ! Statistics::is_active() ) {
 			return $items;
 		}
