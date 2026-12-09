@@ -89,7 +89,18 @@ class Honeypot extends ControllableBase implements SpamReason {
 	 * @return bool True if the environment can safely support output buffering.
 	 */
 	public static function output_buffering_available(): bool {
-		return class_exists( 'WP_HTML_Tag_Processor' );
+		/**
+		 * Filters whether the environment can safely support output buffering.
+		 *
+		 * Defaults to whether `WP_HTML_Tag_Processor` exists. Mainly useful to
+		 * force the whole-page rewrite off on an environment that reports the
+		 * class but cannot be trusted to parse markup safely.
+		 *
+		 * @since 3.0.0
+		 *
+		 * @param bool $available Whether the environment supports output buffering.
+		 */
+		return (bool) apply_filters( 'antispam_bee_honeypot_output_buffering_available', class_exists( 'WP_HTML_Tag_Processor' ) );
 	}
 
 	/**
@@ -141,7 +152,7 @@ class Honeypot extends ControllableBase implements SpamReason {
 			return $html;
 		}
 
-		$markup = HoneypotField::inject(
+		$markup = HoneypotField::inject_into_page(
 			$html,
 			[
 				'field_id'   => 'comment',

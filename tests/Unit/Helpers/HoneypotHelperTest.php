@@ -499,4 +499,109 @@ class HoneypotHelperTest extends TestCase {
 
 		self::assertSame( $markup, Honeypot::inject( $markup, [ 'field_id' => 'comment' ] ) );
 	}
+
+	/**
+	 * The whole-page path (used when "Inject through output buffering" is on)
+	 * relies on `WP_HTML_Tag_Processor` instead of `inject()`'s regex, so it is
+	 * tested separately end to end: finding the field by id, renaming it,
+	 * restoring the bait's original id/name, and the id-swap script.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_inject_into_page_rewrites_a_genuine_comment_field_on_a_whole_page(): void {
+		$name = Honeypot::get_secret_name_for_post();
+		$page = '<html><body><form><textarea id="comment" name="comment" rows="8">Draft text</textarea></form></body></html>';
+
+		$result = Honeypot::inject_into_page( $page, [ 'field_id' => 'comment', 'field_name' => 'comment' ] );
+
+		self::assertStringContainsString( 'name="' . $name . '"', $result, 'the real field must carry the secret name' );
+		self::assertStringContainsString( 'autocomplete="new-password"', $result, 'the real field must get autocomplete="new-password"' );
+		self::assertStringContainsString( 'Draft text', $result, 'pre-filled content of the real field must survive' );
+		self::assertStringContainsString( '<textarea id="comment" name="comment" aria-hidden="true"', $result, 'the bait must take over the original id and name' );
+		self::assertStringContainsString( '<script data-noptimize>', $result, 'the id-swap script must be appended' );
+	}
+
+	/**
+	 * The exact stored-XSS payload from the security report: `name=comment`
+	 * hidden inside another attribute's quoted value must never be mistaken for
+	 * the real `name` attribute by the whole-page path either.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_inject_into_page_ignores_name_comment_hidden_in_a_quoted_attribute(): void {
+		$decoy = '<textarea data-x=" name=comment autofocus onfocus=alert(1) x"></textarea>';
+
+		$result = Honeypot::inject_into_page( $decoy, [ 'field_id' => 'comment', 'field_name' => 'comment' ] );
+
+		self::assertSame( $decoy, $result, 'a decoy with no genuine name="comment" attribute must not be touched' );
+	}
+
+	/**
+	 * The same decoy must be left alone while the genuine field elsewhere on the
+	 * same page is still found and rewritten.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_inject_into_page_ignores_a_decoy_while_rewriting_the_genuine_field(): void {
+		$name  = Honeypot::get_secret_name_for_post();
+		$decoy = '<textarea data-x=" name=comment autofocus onfocus=alert(1) x"></textarea>';
+		$page  = $decoy . '<form><textarea id="comment" name="comment"></textarea></form>';
+
+		$result = Honeypot::inject_into_page( $page, [ 'field_id' => 'comment', 'field_name' => 'comment' ] );
+
+		self::assertStringContainsString( $decoy, $result, 'the decoy must survive untouched' );
+		self::assertStringContainsString( 'name="' . $name . '"', $result, 'the genuine field must still be rewritten' );
+	}
+
+	/**
+	 * A page without a matching field must be returned unchanged.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_inject_into_page_leaves_a_page_without_a_comment_field_alone(): void {
+		$page = '<html><body><form><textarea name="other"></textarea></form></body></html>';
+
+		self::assertSame( $page, Honeypot::inject_into_page( $page, [ 'field_id' => 'comment', 'field_name' => 'comment' ] ) );
+	}
+
+	/**
+	 * On AMP, which disallows custom inline scripts, the id-swap script must be
+	 * skipped, while the field itself must still be rewritten.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_inject_into_page_skips_the_id_swap_script_on_amp(): void {
+		when( 'amp_is_request' )->justReturn( true );
+
+		$name = Honeypot::get_secret_name_for_post();
+		$page = '<html><body><form><textarea id="comment" name="comment"></textarea></form></body></html>';
+
+		$result = Honeypot::inject_into_page( $page, [ 'field_id' => 'comment', 'field_name' => 'comment' ] );
+
+		self::assertStringContainsString( 'name="' . $name . '"', $result, 'the field must still be rewritten on AMP' );
+		self::assertStringNotContainsString( '<script', $result, 'no inline script may be added on AMP' );
+	}
+
+	/**
+	 * A form not built with `comment_form()` often has no `id="comment"`; the
+	 * whole-page path must still find it by name, the same as `inject()`.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_inject_into_page_finds_a_comment_textarea_without_the_id_by_its_name(): void {
+		$name = Honeypot::get_secret_name_for_post();
+		$page = '<form action="/wp-comments-post.php" method="post"><textarea name="comment" class="field"></textarea></form>';
+
+		$result = Honeypot::inject_into_page( $page, [ 'field_id' => 'comment', 'field_name' => 'comment' ] );
+
+		self::assertStringContainsString( 'name="' . $name . '"', $result, 'the visible field was not renamed' );
+		self::assertStringContainsString( '<textarea name="comment" aria-hidden="true"', $result, 'the bait was not added' );
+		self::assertStringNotContainsString( '<script', $result, 'there is no id to swap back' );
+	}
 }

@@ -88,3 +88,65 @@ function delete_transient( $key ) {
 
 	return true;
 }
+
+/**
+ * Real, unmodified implementations `WP_HTML_Tag_Processor` itself calls
+ * unconditionally from `set_attribute()`, copied from WordPress core rather
+ * than stubbed, so attribute writes behave exactly as they do in production.
+ * `esc_url()` is deliberately left undefined: it is only reached for URI
+ * attributes (href, src, ...), which the honeypot never touches, and leaving
+ * it undefined surfaces a clear error if a future test ever does reach it,
+ * rather than silently papering over the behaviour with a stub.
+ */
+function wp_has_noncharacters( string $text ): bool {
+	return 1 === preg_match(
+		'~
+			# U+FDD0-U+FDEF, U+FFFE-U+FFFF
+			\xEF(?:\xB7[\x90-\xAF]|\xBF[\xBE\xBF])
+			|
+			# U+nFFFE/U+nFFFF
+			(?:\xF0[\x9F\xAF\xBF]|[\xF1-\xF3][\x8F\x9F\xAF\xBF]|\xF4\x8F)\xBF[\xBE\xBF]
+		~x',
+		$text
+	);
+}
+
+function wp_kses_uri_attributes() {
+	$uri_attributes = array(
+		'action',
+		'archive',
+		'background',
+		'cite',
+		'classid',
+		'codebase',
+		'data',
+		'formaction',
+		'href',
+		'icon',
+		'longdesc',
+		'manifest',
+		'poster',
+		'profile',
+		'src',
+		'usemap',
+		'xmlns',
+	);
+
+	return apply_filters( 'wp_kses_uri_attributes', $uri_attributes );
+}
+
+/*
+ * `WP_HTML_Tag_Processor` (available since WordPress 6.2) is a real, vendored
+ * copy of WordPress core's own implementation and its dependencies -- not a
+ * hand-rolled double -- so that code gated on `class_exists( 'WP_HTML_Tag_Processor' )`
+ * is exercised against the real parsing behaviour, including the attribute
+ * handling the honeypot stored-XSS fix depends on.
+ */
+require_once __DIR__ . '/html-api/class-wp-token-map.php';
+require_once __DIR__ . '/html-api/html5-named-character-references.php';
+require_once __DIR__ . '/html-api/class-wp-html-attribute-token.php';
+require_once __DIR__ . '/html-api/class-wp-html-span.php';
+require_once __DIR__ . '/html-api/class-wp-html-doctype-info.php';
+require_once __DIR__ . '/html-api/class-wp-html-text-replacement.php';
+require_once __DIR__ . '/html-api/class-wp-html-decoder.php';
+require_once __DIR__ . '/html-api/class-wp-html-tag-processor.php';
