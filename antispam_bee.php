@@ -307,7 +307,7 @@ class Antispam_Bee {
 				)
 			);
 
-			if ( 1 == self::get_option( 'use_output_buffer' ) || null === self::get_option( 'use_output_buffer' ) ) {
+			if ( 1 == self::get_option( 'use_output_buffer' ) ) {
 				add_action(
 					'template_redirect',
 					array(
@@ -1240,23 +1240,34 @@ class Antispam_Bee {
 			return $data;
 		}
 
+		/*
+		 * Each attribute is matched as one complete, atomic token, with its quoted
+		 * value consumed as a whole. Without this, `name=` and `id=` below could
+		 * match as free text sitting inside another attribute's already-open quoted
+		 * value (for example `data-x="name=comment autofocus onfocus=...">`), and
+		 * the inserted `name="..."` attribute would then close that attacker-chosen
+		 * quote early, turning the rest of its value into real, executing
+		 * attributes of the served tag.
+		 */
+		$attr_token = '(?:\s+[^\s=\/>]+(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'=<>]+))?)*';
+
 		return preg_replace_callback(
 			'/(?P<all>                                                              (?# match the whole textarea tag )
 				<textarea                                                           (?# the opening of the textarea and some optional attributes )
 				(                                                                   (?# match a id attribute followed by some optional ones and the name attribute )
-					(?P<before1>[^>]*)
-					(?P<id1>id=["\'](?P<id_value1>[^>"\']*)["\'])
-					(?P<between1>[^>]*)
-					name=["\']?comment["\']?
+					(?P<before1>' . $attr_token . ')
+					\s+(?P<id1>id=["\'](?P<id_value1>[^>"\']*)["\'])
+					(?P<between1>' . $attr_token . ')
+					\s+name=["\']?comment["\']?
 					|                                                               (?# match same as before, but with the name attribute before the id attribute )
-					(?P<before2>[^>]*)
-					name=["\']?comment["\']?
-					(?P<between2>[^>]*)
-					(?P<id2>id=["\'](?P<id_value2>[^>"\']*)["\'])
+					(?P<before2>' . $attr_token . ')
+					\s+name=["\']?comment["\']?
+					(?P<between2>' . $attr_token . ')
+					\s+(?P<id2>id=["\'](?P<id_value2>[^>"\']*)["\'])
 					|                                                               (?# match same as before, but with no id attribute )
-					(?P<before3>[^>]*)
-					name=["\']?comment["\']?
-					(?P<between3>[^>]*)
+					(?P<before3>' . $attr_token . ')
+					\s+name=["\']?comment["\']?
+					(?P<between3>' . $attr_token . ')
 				)
 				(?P<after>[^>]*)                                                    (?# match any additional optional attributes )
 				>                                                                   (?# the closing of the textarea opening tag )

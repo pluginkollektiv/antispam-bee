@@ -148,6 +148,57 @@ class FactoryTest extends TestCase {
 	}
 
 	/**
+	 * A `name=comment` string sitting inside another attribute's quoted value must
+	 * never be treated as a real `name` attribute: splicing the plugin's own
+	 * `name="..."` into the match would close that attacker-chosen quote early and
+	 * turn the rest of its value into real, executing attributes of the served tag.
+	 *
+	 * @since 2.11.14
+	 */
+	public function test_prepare_comment_field_ignores_name_comment_hidden_in_a_quoted_attribute() {
+		Functions::when( 'esc_js' )->returnArg();
+		Functions::when( 'esc_attr' )->returnArg();
+
+		$decoy = '<textarea data-x="name=comment autofocus onfocus=alert(1) x"></textarea>';
+		self::assertSame( $decoy, Testee::prepare_comment_field( $decoy ), 'a decoy with no leading space must not be rewritten' );
+
+		$decoy_with_space = '<textarea data-x=" name=comment autofocus onfocus=alert(1) x"></textarea>';
+		self::assertSame( $decoy_with_space, Testee::prepare_comment_field( $decoy_with_space ), 'a decoy with a leading space inside the quoted value must not be rewritten either' );
+
+		$nested_quotes = '<textarea data-x=\'id="comment"\' name="real"></textarea>';
+		self::assertSame( $nested_quotes, Testee::prepare_comment_field( $nested_quotes ), 'an id hidden behind nested opposite quotes must not be rewritten' );
+
+		// A genuine comment textarea elsewhere on the same page must still be rewritten.
+		$page = $decoy_with_space . '<form><textarea id="comment" name="comment" class="real"></textarea></form>';
+		$result = Testee::prepare_comment_field( $page );
+		self::assertStringContainsString( $decoy_with_space, $result, 'the decoy must survive untouched' );
+		self::assertStringNotContainsString( 'name="comment" class="real"', $result, 'the genuine textarea must still be rewritten' );
+	}
+
+	/**
+	 * A draft a visitor already typed must survive the rewrite -- historically
+	 * (antispam-bee#147, fixed in 5b33020) the pattern only matched an empty
+	 * `<textarea></textarea>`, so any pre-filled comment text was silently
+	 * dropped. The hardened attribute-tokenizing match must not reintroduce that.
+	 */
+	public function test_prepare_comment_field_preserves_prefilled_textarea_content() {
+		Functions::when( 'esc_js' )->returnArg();
+		Functions::when( 'esc_attr' )->returnArg();
+
+		$raw = '<p>Text before</p>' .
+			   '<textarea id="my-textarea" name="comment" class="some-class">A draft the visitor already typed, with &lt;tags&gt; &amp; entities.</textarea>' .
+			   '<p>Text after</p>';
+
+		$result = Testee::prepare_comment_field( $raw );
+
+		self::assertStringContainsString(
+			'>A draft the visitor already typed, with &lt;tags&gt; &amp; entities.</textarea>',
+			$result,
+			'the pre-filled content must survive byte-for-byte'
+		);
+	}
+
+	/**
 	 * Provide test data to test_spam_reasons method.
 	 *
 	 * @since 2.7.0
