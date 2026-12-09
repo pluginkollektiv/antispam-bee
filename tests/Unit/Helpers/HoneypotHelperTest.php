@@ -185,6 +185,29 @@ class HoneypotHelperTest extends TestCase {
 	}
 
 	/**
+	 * A draft a visitor already typed must survive the rewrite -- historically
+	 * (antispam-bee#147) the pattern only matched an empty `<textarea></textarea>`,
+	 * so any pre-filled comment text was silently dropped by the honeypot rewrite.
+	 * The hardened attribute-tokenizing match must not reintroduce that.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_inject_preserves_prefilled_textarea_content(): void {
+		$name   = Honeypot::get_secret_name_for_post();
+		$markup = '<textarea id="comment" name="comment" class="some-class">A draft the visitor already typed, with &lt;tags&gt; &amp; entities.</textarea>';
+
+		$result = Honeypot::inject( $markup, [ 'field_id' => 'comment', 'field_name' => 'comment' ] );
+
+		self::assertStringContainsString( 'name="' . $name . '"', $result, 'the field should still be rewritten' );
+		self::assertStringContainsString(
+			'>A draft the visitor already typed, with &lt;tags&gt; &amp; entities.</textarea>',
+			$result,
+			'the pre-filled content must survive byte-for-byte'
+		);
+	}
+
+	/**
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
