@@ -148,6 +148,43 @@ class HoneypotHelperTest extends TestCase {
 	}
 
 	/**
+	 * A `name=comment` string sitting inside another attribute's quoted value must
+	 * never be treated as a real `name` attribute: splicing the plugin's own
+	 * `name="..."` into that match would close the attacker's quote early and
+	 * turn the rest of its value into real, executing attributes of the served
+	 * tag -- the stored-XSS this plugin's honeypot must not reintroduce.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_inject_ignores_name_comment_hidden_in_a_quoted_attribute(): void {
+		$decoy = '<textarea data-x=" name=comment autofocus onfocus=alert(1) x"></textarea>';
+
+		$result = Honeypot::inject( $decoy, [ 'field_id' => 'comment', 'field_name' => 'comment' ] );
+
+		self::assertSame( $decoy, $result, 'a decoy with name=comment hidden in a quoted attribute value must not be rewritten' );
+	}
+
+	/**
+	 * The same decoy must not be rewritten when a genuine comment textarea is
+	 * present elsewhere on the same page -- only the real field may be touched.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_inject_ignores_a_decoy_while_still_rewriting_the_genuine_field_elsewhere(): void {
+		$name  = Honeypot::get_secret_name_for_post();
+		$decoy = '<textarea data-x=" name=comment autofocus onfocus=alert(1) x"></textarea>';
+		$page  = $decoy . '<form><textarea id="comment" name="comment" class="real"></textarea></form>';
+
+		$result = Honeypot::inject( $page, [ 'field_id' => 'comment', 'field_name' => 'comment' ] );
+
+		self::assertStringContainsString( $decoy, $result, 'the decoy must survive untouched' );
+		self::assertStringContainsString( 'name="' . $name . '"', $result, 'the genuine field must still be rewritten' );
+		self::assertStringNotContainsString( 'name="comment" class="real"', $result, 'the genuine field must no longer carry the bait name' );
+	}
+
+	/**
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
