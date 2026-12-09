@@ -1,5 +1,14 @@
 ## Changelog ##
 
+### 2.11.14 ###
+* **English**
+  * Security: Fixed a stored XSS where a Contributor-level post could hide `name=comment` inside another attribute's quoted value and have the honeypot rewrite splice it into a real, executing attribute when "Check complete site markup for comment forms" was on, which it effectively was by default
+  * Security: An unset "Check complete site markup for comment forms" option is no longer treated as enabled
+
+* **Deutsch**
+  * Sicherheit: Ein gespeicherter XSS-Fehler wurde behoben, bei dem ein Beitrag eines Mitwirkenden `name=comment` im Wert eines anderen Attributs verstecken konnte, wodurch die Honeypot-Umschreibung es in ein echtes, ausführbares Attribut einfügte, sofern "Komplettes Markup der Seite auf Kommentarformulare prüfen" aktiviert war - was es standardmäßig faktisch war
+  * Sicherheit: Eine nicht gesetzte Option "Komplettes Markup der Seite auf Kommentarformulare prüfen" wird nicht mehr als aktiviert behandelt
+
 ### 2.11.13 ###
 * **English**
   * Enhancement: New filter `antispam_bee_honeypot_styles` to change the styles of the honeypot field

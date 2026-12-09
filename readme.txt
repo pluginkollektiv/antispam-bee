@@ -5,7 +5,7 @@
 * Requires at least: 4.6
 * Tested up to:      7.1
 * Requires PHP:      5.2
-* Stable tag:        2.11.13
+* Stable tag:        2.11.14
 * License:           GPLv2 or later
 * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -118,6 +118,10 @@ A complete documentation is available on [pluginkollektiv.org](https://antispamb
 You can report security bugs through the Patchstack Vulnerability Disclosure Program. The Patchstack team helps validate, triage and handle any security vulnerabilities. [Report a security vulnerability.](https://patchstack.com/database/vdp/445425e4-f5dd-4404-80a7-690999f5bcb3)
 
 ## Changelog ##
+
+### 2.11.14 ###
+  * Security: Fixed a stored XSS where a Contributor-level post could hide `name=comment` inside another attribute's quoted value and have the honeypot rewrite splice it into a real, executing attribute when "Check complete site markup for comment forms" was on, which it effectively was by default
+  * Security: An unset "Check complete site markup for comment forms" option is no longer treated as enabled
 
 ### 2.11.13 ###
   * Enhancement: New filter `antispam_bee_honeypot_styles` to change the styles of the honeypot field
