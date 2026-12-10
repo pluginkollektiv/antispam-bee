@@ -1133,9 +1133,9 @@ class Antispam_Bee {
 	 * Only rendered on the plugins list and on the Antispam Bee settings page, for
 	 * users who may install plugins and who have not dismissed the notice yet.
 	 *
-	 * @since 2.11.14
+	 * @since 2.12.0
 	 *
-	 * @todo Remove again in the next 2.11.x release, once 3.0.0 has shipped. See #811.
+	 * @todo Remove again in a future release, once 3.0.0 has shipped. See #811.
 	 *
 	 * @return void
 	 */
@@ -1182,9 +1182,9 @@ class Antispam_Bee {
 	/**
 	 * Stores the dismissal of the 3.0.0 pre-release notice for the current user.
 	 *
-	 * @since 2.11.14
+	 * @since 2.12.0
 	 *
-	 * @todo Remove again in the next 2.11.x release, once 3.0.0 has shipped. See #811.
+	 * @todo Remove again in a future release, once 3.0.0 has shipped. See #811.
 	 *
 	 * @return void
 	 */
