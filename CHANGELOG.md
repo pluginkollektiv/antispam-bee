@@ -1,5 +1,12 @@
 ## Changelog ##
 
+### 2.11.15 ###
+* **English**
+  * Security: Fixed two further bypasses of the 2.11.14 honeypot rewrite: a `name="comment` value without its closing quote, and an `id` attribute whose opening and closing quotes did not match, could each still let attacker-chosen text following them be echoed back as real, executing attributes
+
+* **Deutsch**
+  * Sicherheit: Zwei weitere Umgehungen der Honeypot-Umschreibung aus 2.11.14 wurden behoben: Ein `name="comment`-Wert ohne schließendes Anführungszeichen sowie ein `id`-Attribut mit nicht zusammenpassenden öffnenden und schließenden Anführungszeichen konnten jeweils dazu führen, dass darauf folgender, von Angreifern gewählter Text als echtes, ausführbares Attribut übernommen wurde
+
 ### 2.11.14 ###
 * **English**
   * Security: Fixed a stored XSS where a Contributor-level post could hide `name=comment` inside another attribute's quoted value and have the honeypot rewrite splice it into a real, executing attribute when "Check complete site markup for comment forms" was on, which it effectively was by default

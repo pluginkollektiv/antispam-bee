@@ -9,7 +9,7 @@
  * Domain Path: /lang
  * License:     GPLv2 or later
  * License URI: http://www.gnu.org/licenses/gpl-2.0.html
- * Version:     2.11.14
+ * Version:     2.11.15
  *
  * @package Antispam Bee
  **/
@@ -1251,22 +1251,33 @@ class Antispam_Bee {
 		 */
 		$attr_token = '(?:\s+[^\s=\/>]+(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'=<>]+))?)*';
 
+		/*
+		 * `name=` must match a complete, self-contained `comment` attribute, not just
+		 * the literal text `name=`, `"` and `comment` wherever they happen to occur.
+		 * Without the trailing boundary, `name="comment` (no closing quote) would
+		 * match too, leaving everything after it — including attacker-chosen text
+		 * like `autofocus onfocus=...` — to fall through to the surrounding
+		 * before/between/after groups and be echoed back as literal, executing
+		 * attributes.
+		 */
+		$name_is_comment = 'name\s*=\s*(?:"comment"|\'comment\'|comment(?=[\s\/>]))';
+
 		return preg_replace_callback(
 			'/(?P<all>                                                              (?# match the whole textarea tag )
 				<textarea                                                           (?# the opening of the textarea and some optional attributes )
 				(                                                                   (?# match a id attribute followed by some optional ones and the name attribute )
 					(?P<before1>' . $attr_token . ')
-					\s+(?P<id1>id=["\'](?P<id_value1>[^>"\']*)["\'])
+					\s+id\s*=\s*(?P<quote1>["\'])(?P<id_value1>[^>]*?)(?P=quote1)
 					(?P<between1>' . $attr_token . ')
-					\s+name=["\']?comment["\']?
+					\s+' . $name_is_comment . '
 					|                                                               (?# match same as before, but with the name attribute before the id attribute )
 					(?P<before2>' . $attr_token . ')
-					\s+name=["\']?comment["\']?
+					\s+' . $name_is_comment . '
 					(?P<between2>' . $attr_token . ')
-					\s+(?P<id2>id=["\'](?P<id_value2>[^>"\']*)["\'])
+					\s+id\s*=\s*(?P<quote2>["\'])(?P<id_value2>[^>]*?)(?P=quote2)
 					|                                                               (?# match same as before, but with no id attribute )
 					(?P<before3>' . $attr_token . ')
-					\s+name=["\']?comment["\']?
+					\s+' . $name_is_comment . '
 					(?P<between3>' . $attr_token . ')
 				)
 				(?P<after>[^>]*)                                                    (?# match any additional optional attributes )
@@ -1302,7 +1313,7 @@ class Antispam_Bee {
 		$output = '<textarea autocomplete="new-password" ' . $matches['before1'] . $matches['before2'] . $matches['before3'];
 
 		$id_script = '';
-		if ( ! empty( $matches['id1'] ) || ! empty( $matches['id2'] ) ) {
+		if ( isset( $matches['quote1'] ) || isset( $matches['quote2'] ) ) {
 			$output .= 'id="' . self::get_secret_id_for_post( self::$_current_post_id ) . '" ';
 			if ( ! self::_is_amp() ) {
 				$id_script = '<script data-noptimize>' .

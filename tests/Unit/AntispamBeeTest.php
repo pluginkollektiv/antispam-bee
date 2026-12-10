@@ -176,6 +176,42 @@ class FactoryTest extends TestCase {
 	}
 
 	/**
+	 * `name=` must only match a complete, properly closed `comment` attribute.
+	 * Without the trailing boundary, `name="comment` (no closing quote) matched
+	 * too, so everything after it -- including attacker-chosen text such as
+	 * `autofocus onfocus=...` -- fell through to the surrounding before/between
+	 * groups and was echoed back as literal, executing attributes.
+	 *
+	 * @since 2.11.15
+	 */
+	public function test_prepare_comment_field_ignores_name_comment_with_an_unterminated_quote() {
+		Functions::when( 'esc_js' )->returnArg();
+		Functions::when( 'esc_attr' )->returnArg();
+
+		$decoy = '<textarea data-x=" name=comment autofocus onfocus=alert(1) x="y"></textarea>';
+		self::assertSame( $decoy, Testee::prepare_comment_field( $decoy ), 'an unterminated name="comment value must not be rewritten' );
+	}
+
+	/**
+	 * An `id` attribute's opening and closing quote must be the same character.
+	 * Matching them independently (`["\']` on each side) let `id="x' ...` close
+	 * on the single quote instead of the real double quote, so the text after it
+	 * -- again attacker-chosen -- was echoed back as literal, executing attributes.
+	 *
+	 * @since 2.11.15
+	 */
+	public function test_prepare_comment_field_ignores_id_with_mismatched_quotes() {
+		Functions::when( 'esc_js' )->returnArg();
+		Functions::when( 'esc_attr' )->returnArg();
+
+		$decoy = '<textarea id="x\' autofocus onfocus=alert(1) y=\'z" name="comment"></textarea>';
+		$result = Testee::prepare_comment_field( $decoy );
+
+		self::assertStringNotContainsString( 'autofocus', $result );
+		self::assertStringNotContainsString( 'onfocus', $result );
+	}
+
+	/**
 	 * A draft a visitor already typed must survive the rewrite -- historically
 	 * (antispam-bee#147, fixed in 5b33020) the pattern only matched an empty
 	 * `<textarea></textarea>`, so any pre-filled comment text was silently
