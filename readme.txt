@@ -5,7 +5,7 @@
 * Requires at least: 4.6
 * Tested up to:      7.1
 * Requires PHP:      5.2
-* Stable tag:        2.11.15
+* Stable tag:        2.12.0
 * License:           GPLv2 or later
 * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -119,12 +119,11 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
 
 ## Changelog ##
 
-### 2.11.15 ###
-  * Security: Fixed two further bypasses of the 2.11.14 honeypot rewrite: a `name="comment` value without its closing quote, and an `id` attribute whose opening and closing quotes did not match, could each still let attacker-chosen text following them be echoed back as real, executing attributes
-
-### 2.11.14 ###
+### 2.12.0 ###
   * Security: Fixed a stored XSS where a Contributor-level post could hide `name=comment` inside another attribute's quoted value and have the honeypot rewrite splice it into a real, executing attribute when "Check complete site markup for comment forms" was on, which it effectively was by default
   * Security: An unset "Check complete site markup for comment forms" option is no longer treated as enabled
+  * Security: Fixed two further bypasses of the honeypot rewrite fix above: a `name="comment` value without its closing quote, and an `id` attribute whose opening and closing quotes did not match, could each still let attacker-chosen text following them be echoed back as real, executing attributes
+  * Security: On WordPress 6.2 and higher, "Check complete site markup for comment forms" now locates and rewrites the comment textarea with `WP_HTML_Tag_Processor` instead of a regex scan of the raw page, so attacker-chosen text that merely looks like a `<textarea name="comment" ...>` tag can no longer be mistaken for the genuine field; sites on older WordPress versions keep the regex-based fallback
 
 ### 2.11.13 ###
   * Enhancement: New filter `antispam_bee_honeypot_styles` to change the styles of the honeypot field

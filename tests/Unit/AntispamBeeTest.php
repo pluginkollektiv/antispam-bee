@@ -212,6 +212,33 @@ class FactoryTest extends TestCase {
 	}
 
 	/**
+	 * On WordPress 6.2+, the whole-page honeypot rewrite uses `WP_HTML_Tag_Processor`
+	 * instead of the regex fallback, so that a fake textarea hidden inside another
+	 * tag's attribute value is never mistaken for a real one, no matter how well
+	 * formed -- unlike the regex, a real parser never sees it as a separate tag at
+	 * all, so its other, attacker-chosen attributes are never echoed back as live
+	 * markup. This only runs where that class exists.
+	 *
+	 * @since 2.12.0
+	 */
+	public function test_prepare_whole_page_with_tag_processor_ignores_a_well_formed_fake_textarea_in_an_attribute_value() {
+		if ( ! class_exists( 'WP_HTML_Tag_Processor' ) ) {
+			$this->markTestSkipped( 'WP_HTML_Tag_Processor is not available in this test environment (requires WordPress 6.2+).' );
+		}
+
+		Functions::when( 'esc_js' )->returnArg();
+		Functions::when( 'esc_attr' )->returnArg();
+
+		$page = '<span data-x="<textarea data-y=\'z\' name=\'comment\' autofocus onfocus=alert(1)></textarea>">decoy</span>' .
+				'<form><textarea id="comment" name="comment" class="real"></textarea></form>';
+
+		$result = Testee::prepare_whole_page_with_tag_processor( $page );
+
+		self::assertStringContainsString( '<span data-x="<textarea data-y=\'z\' name=\'comment\' autofocus onfocus=alert(1)></textarea>">decoy</span>', $result, 'the decoy must survive byte-for-byte, with autofocus/onfocus never becoming real attributes' );
+		self::assertStringNotContainsString( 'name="comment" class="real"', $result, 'the genuine textarea must still be rewritten' );
+	}
+
+	/**
 	 * A draft a visitor already typed must survive the rewrite -- historically
 	 * (antispam-bee#147, fixed in 5b33020) the pattern only matched an empty
 	 * `<textarea></textarea>`, so any pre-filled comment text was silently

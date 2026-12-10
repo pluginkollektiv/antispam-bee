@@ -9,7 +9,7 @@
  * Domain Path: /lang
  * License:     GPLv2 or later
  * License URI: http://www.gnu.org/licenses/gpl-2.0.html
- * Version:     2.11.15
+ * Version:     2.12.0
  *
  * @package Antispam Bee
  **/
@@ -1206,7 +1206,18 @@ class Antispam_Bee {
 	/**
 	 * Prepares the replacement of the comment field with output buffering.
 	 *
+	 * Unlike the `comment_form_field_comment` filter, this runs over an entire
+	 * front-end page, which can contain anything a user without
+	 * `unfiltered_html` stored in a post -- a Contributor's content, for example
+	 * -- that a higher-privileged user then renders (a post preview, for one).
+	 * `prepare_comment_field()`'s regex scan of raw markup cannot always tell a
+	 * real `<textarea>` tag apart from the same text sitting inert inside
+	 * another tag's attribute value, so on WordPress 6.2+, where a real HTML tag
+	 * parser is available, `prepare_whole_page_with_tag_processor()` is used
+	 * instead; older sites keep the regex-based fallback.
+	 *
 	 * @since 2.10.0
+	 * @since 2.12.0 Use `WP_HTML_Tag_Processor` when available.
 	 */
 	public static function prepare_comment_field_output_buffering() {
 		if ( is_feed() || is_trackback() || is_robots() || self::_is_mobile() ) {
@@ -1214,11 +1225,103 @@ class Antispam_Bee {
 		}
 
 		ob_start(
-			array(
-				'Antispam_Bee',
-				'prepare_comment_field',
-			)
+			class_exists( 'WP_HTML_Tag_Processor' )
+				? array( 'Antispam_Bee', 'prepare_whole_page_with_tag_processor' )
+				: array( 'Antispam_Bee', 'prepare_comment_field' )
 		);
+	}
+
+	/**
+	 * Replace the comment textarea in a whole, otherwise untrusted, buffered page.
+	 *
+	 * Locating and renaming the field relies on `WP_HTML_Tag_Processor` (available
+	 * since WordPress 6.2) instead of a regex scan of raw markup, so that text
+	 * sitting inside another attribute's quoted value (for example
+	 * `data-x="name=comment autofocus onfocus=...">`), or any other
+	 * attacker-chosen text that merely looks like a `<textarea>` tag, can never be
+	 * mistaken for the real field -- a regex has no notion of what is and is not
+	 * really a tag versus text inside another tag's attribute value, however
+	 * carefully its quotes are matched.
+	 *
+	 * The bait field and the id-swap script are appended as static markup right
+	 * after the renamed element's closing tag, found only from the secret name
+	 * this method just generated -- never from attacker-controlled text -- so
+	 * nothing here ever reparses or rewrites untrusted content.
+	 *
+	 * Scoped to `<textarea>`, the only element core's own comment form ever
+	 * renders for the comment field; a theme or page builder using a different
+	 * element for it is not supported by this whole-page fallback.
+	 *
+	 * @since 2.12.0
+	 *
+	 * @param string $data The whole buffered page.
+	 *
+	 * @return string The page, with the honeypot injected.
+	 */
+	public static function prepare_whole_page_with_tag_processor( $data ) {
+		if ( empty( $data ) || ! is_string( $data ) ) {
+			return $data;
+		}
+
+		$processor = new WP_HTML_Tag_Processor( $data );
+		$found     = false;
+		while ( $processor->next_tag( array( 'tag_name' => 'TEXTAREA' ) ) ) {
+			if ( 'comment' === $processor->get_attribute( 'name' ) ) {
+				$found = true;
+				break;
+			}
+		}
+
+		if ( ! $found ) {
+			return $data;
+		}
+
+		// phpcs:disable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+		$original_id = $processor->get_attribute( 'id' );
+		// phpcs:enable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+
+		$secret_name = self::get_secret_name_for_post( self::$_current_post_id );
+
+		$processor->set_attribute( 'autocomplete', 'new-password' );
+		$processor->set_attribute( 'name', $secret_name );
+		if ( is_string( $original_id ) ) {
+			$processor->set_attribute( 'id', self::get_secret_id_for_post( self::$_current_post_id ) );
+		}
+
+		$data = $processor->get_updated_html();
+
+		/*
+		 * Find where to splice the decoy and scripts in from the secret name
+		 * just set: a high-entropy, server-generated value the attacker cannot
+		 * predict or plant ahead of time, unlike the field's original name.
+		 */
+		$anchor_pos = strpos( $data, 'name="' . esc_attr( $secret_name ) . '"' );
+		$close_pos  = false === $anchor_pos ? false : strpos( $data, '</textarea>', $anchor_pos );
+		if ( false === $close_pos ) {
+			return $data;
+		}
+		$insert_at = $close_pos + strlen( '</textarea>' );
+
+		/** This filter is documented in antispam_bee.php (replace_comment_field_callback). */
+		$honeypot_styles = apply_filters( 'antispam_bee_honeypot_styles', 'padding:0 !important;clip:rect(1px, 1px, 1px, 1px) !important;position:absolute !important;white-space:nowrap !important;height:1px !important;width:1px !important;overflow:hidden !important;' );
+
+		$extra  = '<textarea id="comment" aria-label="hp-comment" aria-hidden="true" name="comment" autocomplete="new-password" style="' . esc_attr( $honeypot_styles ) . '" tabindex="-1"></textarea>';
+
+		if ( is_string( $original_id ) && ! self::_is_amp() ) {
+			$extra .= '<script data-noptimize>' .
+						'document.getElementById("comment").setAttribute( "id", "a' . substr( esc_js( md5( time() ) ), 0, 31 ) . '" );' .
+						'document.getElementById("' . esc_js( self::get_secret_id_for_post( self::$_current_post_id ) ) . '").setAttribute( "id", "comment" );' .
+						'</script>';
+		}
+
+		if ( self::get_option( 'time_check' ) ) {
+			$extra .= sprintf(
+				'<input type="hidden" name="ab_init_time" value="%d" />',
+				time()
+			);
+		}
+
+		return substr( $data, 0, $insert_at ) . $extra . substr( $data, $insert_at );
 	}
 
 

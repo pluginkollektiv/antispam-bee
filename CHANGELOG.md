@@ -1,20 +1,17 @@
 ## Changelog ##
 
-### 2.11.15 ###
-* **English**
-  * Security: Fixed two further bypasses of the 2.11.14 honeypot rewrite: a `name="comment` value without its closing quote, and an `id` attribute whose opening and closing quotes did not match, could each still let attacker-chosen text following them be echoed back as real, executing attributes
-
-* **Deutsch**
-  * Sicherheit: Zwei weitere Umgehungen der Honeypot-Umschreibung aus 2.11.14 wurden behoben: Ein `name="comment`-Wert ohne schließendes Anführungszeichen sowie ein `id`-Attribut mit nicht zusammenpassenden öffnenden und schließenden Anführungszeichen konnten jeweils dazu führen, dass darauf folgender, von Angreifern gewählter Text als echtes, ausführbares Attribut übernommen wurde
-
-### 2.11.14 ###
+### 2.12.0 ###
 * **English**
   * Security: Fixed a stored XSS where a Contributor-level post could hide `name=comment` inside another attribute's quoted value and have the honeypot rewrite splice it into a real, executing attribute when "Check complete site markup for comment forms" was on, which it effectively was by default
   * Security: An unset "Check complete site markup for comment forms" option is no longer treated as enabled
+  * Security: Fixed two further bypasses of the honeypot rewrite fix above: a `name="comment` value without its closing quote, and an `id` attribute whose opening and closing quotes did not match, could each still let attacker-chosen text following them be echoed back as real, executing attributes
+  * Security: On WordPress 6.2 and higher, "Check complete site markup for comment forms" now locates and rewrites the comment textarea with `WP_HTML_Tag_Processor` instead of a regex scan of the raw page, so attacker-chosen text that merely looks like a `<textarea name="comment" ...>` tag -- for example hidden inside another, real tag's attribute value -- can no longer be mistaken for the genuine field and have its other, attacker-chosen attributes echoed back as live markup; sites on older WordPress versions keep the regex-based fallback
 
 * **Deutsch**
   * Sicherheit: Ein gespeicherter XSS-Fehler wurde behoben, bei dem ein Beitrag eines Mitwirkenden `name=comment` im Wert eines anderen Attributs verstecken konnte, wodurch die Honeypot-Umschreibung es in ein echtes, ausführbares Attribut einfügte, sofern "Komplettes Markup der Seite auf Kommentarformulare prüfen" aktiviert war - was es standardmäßig faktisch war
   * Sicherheit: Eine nicht gesetzte Option "Komplettes Markup der Seite auf Kommentarformulare prüfen" wird nicht mehr als aktiviert behandelt
+  * Sicherheit: Zwei weitere Umgehungen der obigen Honeypot-Umschreibung wurden behoben: Ein `name="comment`-Wert ohne schließendes Anführungszeichen sowie ein `id`-Attribut mit nicht zusammenpassenden öffnenden und schließenden Anführungszeichen konnten jeweils dazu führen, dass darauf folgender, von Angreifern gewählter Text als echtes, ausführbares Attribut übernommen wurde
+  * Sicherheit: Ab WordPress 6.2 wird die Kommentar-Textarea bei "Komplettes Markup der Seite auf Kommentarformulare prüfen" nun mit `WP_HTML_Tag_Processor` statt mit einem Regex-Scan der rohen Seite gesucht und umgeschrieben, sodass von Angreifern gewählter Text, der nur wie ein `<textarea name="comment" ...>`-Tag aussieht - etwa versteckt im Attributwert eines anderen, echten Tags - nicht mehr mit dem echten Feld verwechselt werden kann und dessen übrige, von Angreifern gewählte Attribute nicht mehr als echtes Markup übernommen werden; Seiten mit älteren WordPress-Versionen nutzen weiterhin den Regex-basierten Fallback
 
 ### 2.11.13 ###
 * **English**
