@@ -206,7 +206,7 @@ class Honeypot {
 
 						$id_script = '';
 						if ( ! empty( $matches['id1'] ) || ! empty( $matches['id2'] ) ) {
-							$output .= 'id="' . esc_attr( self::get_secret_id_for_post() ) . '" ';
+							$output   .= 'id="' . esc_attr( self::get_secret_id_for_post() ) . '" ';
 							$id_script = self::build_id_swap_script( $honeypot_id );
 						}
 
@@ -293,14 +293,14 @@ class Honeypot {
 	 * renders for the comment field; a theme or page builder using a different
 	 * element for it is not supported by this whole-page fallback.
 	 *
-	 * @param string                 $html    The whole buffered page.
-	 * @param array<string, string>  $options { @see inject() }
+	 * @param string                $html    The whole buffered page.
+	 * @param array<string, string> $options { @see inject() }.
 	 *
 	 * @return string The page, with the honeypot injected.
 	 */
 	public static function inject_into_page( string $html, array $options ): string {
-		if ( ! is_string( $html ) || '' === trim( $html ) ) {
-			return is_string( $html ) ? $html : '';
+		if ( '' === trim( $html ) ) {
+			return $html;
 		}
 
 		$processor = self::find_comment_textarea( $html, $options );
@@ -348,17 +348,17 @@ class Honeypot {
 	/**
 	 * Find the comment textarea in a whole page, by id first and by name second.
 	 *
-	 * @param string                $html    The whole buffered page.
-	 * @param array<string,string>  $options { @see inject() }
+	 * @param string               $html    The whole buffered page.
+	 * @param array<string,string> $options { @see inject() }.
 	 *
 	 * @return \WP_HTML_Tag_Processor|null The processor, positioned on the matching
 	 *                                     textarea, or null if none was found.
 	 */
 	private static function find_comment_textarea( string $html, array $options ): ?\WP_HTML_Tag_Processor {
 		if ( isset( $options['field_id'] ) ) {
-			$processor = new \WP_HTML_Tag_Processor( $html );
-			while ( $processor->next_tag( [ 'tag_name' => 'TEXTAREA' ] ) ) {
-				if ( $processor->get_attribute( 'id' ) === $options['field_id'] ) {
+			$processor = new \WP_HTML_Tag_Processor( $html ); // @wp-since ignore
+			while ( $processor->next_tag( [ 'tag_name' => 'TEXTAREA' ] ) ) { // @wp-since ignore
+				if ( $processor->get_attribute( 'id' ) === $options['field_id'] ) { // @wp-since ignore
 					return $processor;
 				}
 			}
@@ -368,9 +368,9 @@ class Honeypot {
 			return null;
 		}
 
-		$processor = new \WP_HTML_Tag_Processor( $html );
-		while ( $processor->next_tag( [ 'tag_name' => 'TEXTAREA' ] ) ) {
-			if ( $processor->get_attribute( 'name' ) === $options['field_name'] ) {
+		$processor = new \WP_HTML_Tag_Processor( $html ); // @wp-since ignore
+		while ( $processor->next_tag( [ 'tag_name' => 'TEXTAREA' ] ) ) { // @wp-since ignore
+			if ( $processor->get_attribute( 'name' ) === $options['field_name'] ) { // @wp-since ignore
 				return $processor;
 			}
 		}
