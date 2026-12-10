@@ -124,6 +124,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
   * Security: An unset "Check complete site markup for comment forms" option is no longer treated as enabled
   * Security: Fixed two further bypasses of the honeypot rewrite fix above: a `name="comment` value without its closing quote, and an `id` attribute whose opening and closing quotes did not match, could each still let attacker-chosen text following them be echoed back as real, executing attributes
   * Security: On WordPress 6.2 and higher, "Check complete site markup for comment forms" now locates and rewrites the comment textarea with `WP_HTML_Tag_Processor` instead of a regex scan of the raw page, so attacker-chosen text that merely looks like a `<textarea name="comment" ...>` tag can no longer be mistaken for the genuine field; sites on older WordPress versions keep the regex-based fallback
+  * Enhancement: Admin notice recruiting testers for the Antispam Bee 3.0.0 pre-release
 
 ### 2.11.13 ###
   * Enhancement: New filter `antispam_bee_honeypot_styles` to change the styles of the honeypot field
@@ -354,6 +355,9 @@ IMPORTANT: If you use the country check and are behind a proxy or similar, you n
 For the complete changelog, check out our [GitHub repository](https://github.com/pluginkollektiv/antispam-bee).
 
 == Upgrade Notice ==
+
+= 2.12.0 =
+Antispam Bee 3.0.0 is a complete rewrite and needs testers. Updating migrates your settings, so please try the pre-release on a staging site first: https://pluginkollektiv.org/antispam-bee-3-0-0-pre-release/
 
 = 2.11.5 =
 Instead of pre_comment_user_ip you need to use our new filter antispam_bee_trusted_ip to send the correct IP address
