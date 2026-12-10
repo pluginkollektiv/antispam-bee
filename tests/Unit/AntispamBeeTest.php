@@ -171,8 +171,8 @@ class FactoryTest extends TestCase {
 		// A genuine comment textarea elsewhere on the same page must still be rewritten.
 		$page = $decoy_with_space . '<form><textarea id="comment" name="comment" class="real"></textarea></form>';
 		$result = Testee::prepare_comment_field( $page );
-		self::assertStringContainsString( $decoy_with_space, $result, 'the decoy must survive untouched' );
-		self::assertStringNotContainsString( 'name="comment" class="real"', $result, 'the genuine textarea must still be rewritten' );
+		self::assertContains( $decoy_with_space, $result, 'the decoy must survive untouched' );
+		self::assertNotContains( 'name="comment" class="real"', $result, 'the genuine textarea must still be rewritten' );
 	}
 
 	/**
@@ -207,8 +207,8 @@ class FactoryTest extends TestCase {
 		$decoy = '<textarea id="x\' autofocus onfocus=alert(1) y=\'z" name="comment"></textarea>';
 		$result = Testee::prepare_comment_field( $decoy );
 
-		self::assertStringNotContainsString( 'autofocus', $result );
-		self::assertStringNotContainsString( 'onfocus', $result );
+		self::assertNotContains( 'autofocus', $result );
+		self::assertNotContains( 'onfocus', $result );
 	}
 
 	/**
@@ -234,8 +234,8 @@ class FactoryTest extends TestCase {
 
 		$result = Testee::prepare_whole_page_with_tag_processor( $page );
 
-		self::assertStringContainsString( '<span data-x="<textarea data-y=\'z\' name=\'comment\' autofocus onfocus=alert(1)></textarea>">decoy</span>', $result, 'the decoy must survive byte-for-byte, with autofocus/onfocus never becoming real attributes' );
-		self::assertStringNotContainsString( 'name="comment" class="real"', $result, 'the genuine textarea must still be rewritten' );
+		self::assertContains( '<span data-x="<textarea data-y=\'z\' name=\'comment\' autofocus onfocus=alert(1)></textarea>">decoy</span>', $result, 'the decoy must survive byte-for-byte, with autofocus/onfocus never becoming real attributes' );
+		self::assertNotContains( 'name="comment" class="real"', $result, 'the genuine textarea must still be rewritten' );
 	}
 
 	/**
@@ -254,7 +254,7 @@ class FactoryTest extends TestCase {
 
 		$result = Testee::prepare_comment_field( $raw );
 
-		self::assertStringContainsString(
+		self::assertContains(
 			'>A draft the visitor already typed, with &lt;tags&gt; &amp; entities.</textarea>',
 			$result,
 			'the pre-filled content must survive byte-for-byte'

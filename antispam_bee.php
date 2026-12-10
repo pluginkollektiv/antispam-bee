@@ -1369,18 +1369,18 @@ class Antispam_Bee {
 			'/(?P<all>                                                              (?# match the whole textarea tag )
 				<textarea                                                           (?# the opening of the textarea and some optional attributes )
 				(                                                                   (?# match a id attribute followed by some optional ones and the name attribute )
-					(?P<before1>' . $attr_token . ')
-					\s+id\s*=\s*(?P<quote1>["\'])(?P<id_value1>[^>]*?)(?P=quote1)
-					(?P<between1>' . $attr_token . ')
-					\s+' . $name_is_comment . '
+					(?P<before1>' . $attr_token . '\s+)
+					id\s*=\s*(?P<quote1>["\'])(?P<id_value1>[^>]*?)(?P=quote1)
+					(?P<between1>' . $attr_token . '\s+)
+					' . $name_is_comment . '
 					|                                                               (?# match same as before, but with the name attribute before the id attribute )
-					(?P<before2>' . $attr_token . ')
-					\s+' . $name_is_comment . '
-					(?P<between2>' . $attr_token . ')
-					\s+id\s*=\s*(?P<quote2>["\'])(?P<id_value2>[^>]*?)(?P=quote2)
+					(?P<before2>' . $attr_token . '\s+)
+					' . $name_is_comment . '
+					(?P<between2>' . $attr_token . '\s+)
+					id\s*=\s*(?P<quote2>["\'])(?P<id_value2>[^>]*?)(?P=quote2)
 					|                                                               (?# match same as before, but with no id attribute )
-					(?P<before3>' . $attr_token . ')
-					\s+' . $name_is_comment . '
+					(?P<before3>' . $attr_token . '\s+)
+					' . $name_is_comment . '
 					(?P<between3>' . $attr_token . ')
 				)
 				(?P<after>[^>]*)                                                    (?# match any additional optional attributes )
