@@ -54,6 +54,10 @@ test.describe( 'Honeypot output-buffer injection', () => {
 		page,
 		cli,
 	} ) => {
+		test.skip(
+			! cli.hasTagProcessor(),
+			'output buffering requires WP_HTML_Tag_Processor (WP 6.2+)'
+		);
 		enableOutputBuffer( cli );
 
 		await page.goto( CUSTOM_FORM );
@@ -69,6 +73,10 @@ test.describe( 'Honeypot output-buffer injection', () => {
 		page,
 		cli,
 	} ) => {
+		test.skip(
+			! cli.hasTagProcessor(),
+			'output buffering requires WP_HTML_Tag_Processor (WP 6.2+)'
+		);
 		enableOutputBuffer( cli );
 
 		await submitCustomForm( page, {
@@ -91,6 +99,10 @@ test.describe( 'Honeypot output-buffer injection', () => {
 		page,
 		cli,
 	} ) => {
+		test.skip(
+			! cli.hasTagProcessor(),
+			'output buffering requires WP_HTML_Tag_Processor (WP 6.2+)'
+		);
 		enableOutputBuffer( cli );
 
 		await submitCustomForm( page, {

@@ -95,6 +95,20 @@ abstract class Field {
 	abstract public function render(): void;
 
 	/**
+	 * Whether the field should be rendered disabled.
+	 *
+	 * Used for an option whose effect depends on something beyond the stored
+	 * value, such as a server/WordPress capability the option's code path
+	 * requires — the stored value is kept either way, but the control itself
+	 * must not look actionable when it currently has no effect.
+	 *
+	 * @return bool True if the field should be disabled.
+	 */
+	protected function is_disabled(): bool {
+		return ! empty( $this->option['disabled'] );
+	}
+
+	/**
 	 * Get the value.
 	 *
 	 * @return mixed The value stored in the database.

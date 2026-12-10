@@ -467,7 +467,7 @@ final class PluginUpdateTest extends TestCase {
 			'reasons_enable'           => 1,
 			'ignore_reasons'           => [ 'css', 'empty', 'server', 'lang' ],
 			'delete_data_on_uninstall' => 0,
-			// Missing means enabled in 2.x, so `0` shows the mapping reads the key.
+			// Explicit `0` shows the mapping reads the key, not just a default.
 			'use_output_buffer'        => 0,
 			'spam_count'               => 4711,
 		];

@@ -149,31 +149,8 @@ class Honeypot {
 		$honeypot_name = $name_attr->textContent;
 		// phpcs:enable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 
-		/**
-		 * Filter to change the inline styles of the honeypot field.
-		 *
-		 * This filter can also be used to use an empty value and load the
-		 * styles from an external file if a strict CSP is used for the site.
-		 *
-		 * @see: https://wordpress.org/support/topic/honeypot-textarea-visible-with-strict-csp-header/
-		 *
-		 * @since 3.0.0
-		 *
-		 * @param string $honeypot_styles The inline styles for the honeypot.
-		 */
-		$honeypot_styles = apply_filters( 'antispam_bee_honeypot_styles', 'padding:0 !important;clip:rect(1px, 1px, 1px, 1px) !important;position:absolute !important;white-space:nowrap !important;height:1px !important;width:1px !important;overflow:hidden !important;' );
+		$attributes_string = self::build_decoy_attributes_string( $honeypot_id, $honeypot_name );
 
-		/*
-		 * The id and name come from the theme's markup and the styles from a
-		 * filter, so none of them is trusted here — the sibling values a few lines
-		 * down are escaped the same way.
-		 */
-		$attributes_string = sprintf(
-			'%sname="%s" aria-hidden="true" aria-label="hp-comment" autocomplete="new-password" tabindex="-1" style="%s"',
-			'' === $honeypot_id ? '' : 'id="' . esc_attr( $honeypot_id ) . '" ',
-			esc_attr( $honeypot_name ),
-			esc_attr( $honeypot_styles )
-		);
 		switch ( $input_type ) {
 			case 'textarea':
 				/*
@@ -184,6 +161,16 @@ class Honeypot {
 				 * failure is silent — the pattern still compiles and simply stops
 				 * matching, so the field is left without a honeypot.
 				 */
+
+				/*
+				 * Each attribute is matched as one complete, atomic token, with its
+				 * quoted value consumed as a whole. Without this, `id=`/`name=` could
+				 * match as free text sitting inside another attribute's already-open
+				 * quoted value -- the before/between groups would otherwise accept
+				 * any text up to the next `>`, quotes included.
+				 */
+				$attr_token = '(?:\s+[^\s=\/>]+(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'=<>]+))?)*';
+
 				$regex = str_replace(
 					[ '{{HONEYPOT_ID}}', '{{HONEYPOT_NAME}}' ],
 					// A field without an id can only be matched by the id-less alternative.
@@ -191,19 +178,19 @@ class Honeypot {
 					'/(?P<all>                                    (?# match the whole textarea tag )
 						<textarea                                        (?# the opening of the textarea and some optional attributes )
 						(                                                (?# match a id attribute followed by some optional ones and the name attribute )
-							(?P<before1>[^>]*)
-							(?P<id1>id=["\']?{{HONEYPOT_ID}}["\']?)
-							(?P<between1>[^>]*)
-							name=["\']?{{HONEYPOT_NAME}}["\']?
+							(?P<before1>' . $attr_token . ')
+							\s+(?P<id1>id=["\']?{{HONEYPOT_ID}}["\']?)
+							(?P<between1>' . $attr_token . ')
+							\s+name=["\']?{{HONEYPOT_NAME}}["\']?
 							|                                            (?# match same as before, but with the name attribute before the id attribute )
-							(?P<before2>[^>]*)
-							name=["\']?{{HONEYPOT_NAME}}["\']?
-							(?P<between2>[^>]*)
-							(?P<id2>id=["\']?{{HONEYPOT_ID}}["\']?)
+							(?P<before2>' . $attr_token . ')
+							\s+name=["\']?{{HONEYPOT_NAME}}["\']?
+							(?P<between2>' . $attr_token . ')
+							\s+(?P<id2>id=["\']?{{HONEYPOT_ID}}["\']?)
 							|                                            (?# match same as before, but with no id attribute )
-							(?P<before3>[^>]*)
-							name=["\']?{{HONEYPOT_NAME}}["\']?
-							(?P<between3>[^>]*)
+							(?P<before3>' . $attr_token . ')
+							\s+name=["\']?{{HONEYPOT_NAME}}["\']?
+							(?P<between3>' . $attr_token . ')
 						)
 						(?P<after>[^>]*)                                 (?# match any additional optional attributes )
 						>                                                (?# the closing of the textarea opening tag )
@@ -219,15 +206,8 @@ class Honeypot {
 
 						$id_script = '';
 						if ( ! empty( $matches['id1'] ) || ! empty( $matches['id2'] ) ) {
-							$output .= 'id="' . esc_attr( self::get_secret_id_for_post() ) . '" ';
-							if ( ! self::is_amp() ) {
-								$id_script = sprintf(
-									'<script data-noptimize>document.getElementById("%1$s").setAttribute( "id", "a%2$s" );document.getElementById("%3$s").setAttribute( "id", "%1$s" );</script>',
-									esc_js( $honeypot_id ),
-									esc_js( substr( md5( (string) time() ), 0, 31 ) ),
-									esc_js( self::get_secret_id_for_post() )
-								);
-							}
+							$output   .= 'id="' . esc_attr( self::get_secret_id_for_post() ) . '" ';
+							$id_script = self::build_id_swap_script( $honeypot_id );
 						}
 
 						$output .= ' name="' . esc_attr( self::get_secret_name_for_post() ) . '" ';
@@ -262,7 +242,7 @@ class Honeypot {
 				$honeypot_attrs = sprintf(
 					'name="%1$s" aria-hidden="true" aria-label="hp-comment" autocomplete="new-password" tabindex="-1" style="%2$s"',
 					esc_attr( $honeypot_name ),
-					esc_attr( $honeypot_styles )
+					esc_attr( self::get_honeypot_styles() )
 				);
 
 				$markup = preg_replace_callback(
@@ -289,6 +269,184 @@ class Honeypot {
 		}
 
 		return $markup;
+	}
+
+	/**
+	 * Inject the honeypot into the first matching textarea of a whole, otherwise
+	 * untrusted, buffered page.
+	 *
+	 * Unlike `inject()`, which only ever sees markup the theme or core just
+	 * rendered, this runs over an entire front-end page, which can contain
+	 * anything a user without `unfiltered_html` stored in a post — for example a
+	 * Contributor's content — that a higher-privileged user then renders (a post
+	 * preview, for one). Locating and renaming the field therefore has to rely on
+	 * a real HTML tag parser (`WP_HTML_Tag_Processor`, available since
+	 * WordPress 6.2) rather than a regex scan of raw markup, so that text sitting
+	 * inside another attribute's quoted value (for example
+	 * `data-x="name=comment autofocus onfocus=...">`) can never be mistaken for
+	 * the real `name` attribute. The bait field is appended as static markup
+	 * right after the renamed element's closing tag, found only from the secret
+	 * name/id this method just generated — never from attacker-controlled text —
+	 * so nothing here ever reparses or rewrites untrusted content.
+	 *
+	 * Scoped to `<textarea>`, the only element core's own comment form ever
+	 * renders for the comment field; a theme or page builder using a different
+	 * element for it is not supported by this whole-page fallback.
+	 *
+	 * @param string                $html    The whole buffered page.
+	 * @param array<string, string> $options { @see inject() }.
+	 *
+	 * @return string The page, with the honeypot injected.
+	 */
+	public static function inject_into_page( string $html, array $options ): string {
+		if ( '' === trim( $html ) ) {
+			return $html;
+		}
+
+		$processor = self::find_comment_textarea( $html, $options );
+		if ( null === $processor ) {
+			return $html;
+		}
+
+		// phpcs:disable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+		$original_id   = $processor->get_attribute( 'id' );
+		$original_name = $processor->get_attribute( 'name' );
+		// phpcs:enable WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
+		if ( ! is_string( $original_name ) ) {
+			return $html;
+		}
+
+		$secret_name = self::get_secret_name_for_post();
+		$processor->set_attribute( 'autocomplete', 'new-password' );
+		$processor->set_attribute( 'name', $secret_name );
+		if ( is_string( $original_id ) ) {
+			$processor->set_attribute( 'id', self::get_secret_id_for_post() );
+		}
+
+		$html = $processor->get_updated_html();
+
+		// Find where to splice the static decoy in from the secret name this
+		// method just set: a high-entropy, server-generated value the attacker
+		// cannot predict or plant ahead of time, unlike the field's original name.
+		$anchor_pos = strpos( $html, 'name="' . esc_attr( $secret_name ) . '"' );
+		$close_pos  = false === $anchor_pos ? false : strpos( $html, '</textarea>', $anchor_pos );
+		if ( false === $close_pos ) {
+			return $html;
+		}
+		$insert_at = $close_pos + strlen( '</textarea>' );
+
+		$decoy = '<textarea ' . self::build_decoy_attributes_string( (string) $original_id, $original_name ) . '></textarea>';
+		$html  = substr( $html, 0, $insert_at ) . $decoy . substr( $html, $insert_at );
+
+		if ( is_string( $original_id ) ) {
+			$html .= self::build_id_swap_script( $original_id );
+		}
+
+		return $html;
+	}
+
+	/**
+	 * Find the comment textarea in a whole page, by id first and by name second.
+	 *
+	 * @param string               $html    The whole buffered page.
+	 * @param array<string,string> $options { @see inject() }.
+	 *
+	 * @return \WP_HTML_Tag_Processor|null The processor, positioned on the matching
+	 *                                     textarea, or null if none was found.
+	 */
+	private static function find_comment_textarea( string $html, array $options ): ?\WP_HTML_Tag_Processor {
+		if ( isset( $options['field_id'] ) ) {
+			$processor = new \WP_HTML_Tag_Processor( $html ); // @wp-since ignore
+			while ( $processor->next_tag( [ 'tag_name' => 'TEXTAREA' ] ) ) { // @wp-since ignore
+				if ( $processor->get_attribute( 'id' ) === $options['field_id'] ) { // @wp-since ignore
+					return $processor;
+				}
+			}
+		}
+
+		if ( ! isset( $options['field_name'] ) ) {
+			return null;
+		}
+
+		$processor = new \WP_HTML_Tag_Processor( $html ); // @wp-since ignore
+		while ( $processor->next_tag( [ 'tag_name' => 'TEXTAREA' ] ) ) { // @wp-since ignore
+			if ( $processor->get_attribute( 'name' ) === $options['field_name'] ) { // @wp-since ignore
+				return $processor;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Build the attribute string for the static honeypot bait element.
+	 *
+	 * @param string $honeypot_id   The original field's id, or an empty string.
+	 * @param string $honeypot_name The original field's name.
+	 *
+	 * @return string The attribute string.
+	 */
+	private static function build_decoy_attributes_string( string $honeypot_id, string $honeypot_name ): string {
+		/*
+		 * The id and name come from the theme's markup and the styles from a
+		 * filter, so none of them is trusted here — the sibling values are
+		 * escaped the same way.
+		 */
+		return sprintf(
+			'%sname="%s" aria-hidden="true" aria-label="hp-comment" autocomplete="new-password" tabindex="-1" style="%s"',
+			'' === $honeypot_id ? '' : 'id="' . esc_attr( $honeypot_id ) . '" ',
+			esc_attr( $honeypot_name ),
+			esc_attr( self::get_honeypot_styles() )
+		);
+	}
+
+	/**
+	 * Get the inline styles for the honeypot field.
+	 *
+	 * @return string The inline styles.
+	 */
+	private static function get_honeypot_styles(): string {
+		/**
+		 * Filter to change the inline styles of the honeypot field.
+		 *
+		 * This filter can also be used to use an empty value and load the
+		 * styles from an external file if a strict CSP is used for the site.
+		 *
+		 * @see: https://wordpress.org/support/topic/honeypot-textarea-visible-with-strict-csp-header/
+		 *
+		 * @since 3.0.0
+		 *
+		 * @param string $honeypot_styles The inline styles for the honeypot.
+		 */
+		return apply_filters( 'antispam_bee_honeypot_styles', 'padding:0 !important;clip:rect(1px, 1px, 1px, 1px) !important;position:absolute !important;white-space:nowrap !important;height:1px !important;width:1px !important;overflow:hidden !important;' );
+	}
+
+	/**
+	 * Build the script that swaps the decoy's id back onto the real field.
+	 *
+	 * Both the real and the decoy textarea exist in the markup at the same time,
+	 * so the real one is given the secret id and the decoy is given the
+	 * original one, to avoid two elements sharing an id at parse time. This
+	 * script then swaps the original id back onto the real field once both
+	 * exist in the DOM, so a `<label for="...">` or the browser's own autofill
+	 * still resolves to it. Skipped entirely on AMP, which disallows custom
+	 * inline scripts; the real field keeps the secret id there instead.
+	 *
+	 * @param string $honeypot_id The original field's id.
+	 *
+	 * @return string The script tag, or an empty string on AMP.
+	 */
+	private static function build_id_swap_script( string $honeypot_id ): string {
+		if ( self::is_amp() ) {
+			return '';
+		}
+
+		return sprintf(
+			'<script data-noptimize>document.getElementById("%1$s").setAttribute( "id", "a%2$s" );document.getElementById("%3$s").setAttribute( "id", "%1$s" );</script>',
+			esc_js( $honeypot_id ),
+			esc_js( substr( md5( (string) time() ), 0, 31 ) ),
+			esc_js( self::get_secret_id_for_post() )
+		);
 	}
 
 	/**
