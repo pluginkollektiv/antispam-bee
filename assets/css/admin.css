@@ -97,3 +97,42 @@
 .asb-checkbox-group-disabled {
 	color: #8c8f94;
 }
+
+/*
+ * The rows of the settings page itself are a WordPress `.form-table`, and `.form-table th`
+ * is a plain descendant selector, so without resetting its padding, width and font-weight here,
+ * they leak into this table's own `<th>` elements, nested arbitrarily deep inside that row.
+ */
+.asb-pattern-table th,
+.asb-pattern-table td {
+	width: auto;
+	padding: 8px 10px;
+	text-align: left;
+	vertical-align: top;
+	font-weight: 400;
+}
+
+.asb-pattern-table thead th {
+	font-weight: 600;
+}
+
+/*
+ * The classic "shrink to fit" trick: `nowrap` keeps the "Enabled" header and the checkbox on
+ * one line, and `width: 1%` then tells the (default) auto table layout to give this column no
+ * more than that content needs, rather than an evenly-distributed share of the table.
+ */
+.asb-pattern-table th:first-child,
+.asb-pattern-table td:first-child {
+	width: 1%;
+	white-space: nowrap;
+}
+
+.asb-pattern-table th:nth-child(2),
+.asb-pattern-table td:nth-child(2) {
+	width: 18em;
+}
+
+.asb-pattern-table code {
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
