@@ -11,6 +11,7 @@ use AntispamBee\Admin\Fields\Checkbox;
 use AntispamBee\Admin\Fields\CheckboxGroup;
 use AntispamBee\Admin\Fields\Field;
 use AntispamBee\Admin\Fields\Inline;
+use AntispamBee\Admin\Fields\PatternTable;
 use AntispamBee\Admin\Fields\Select;
 use AntispamBee\Admin\Fields\Text;
 use AntispamBee\Admin\Fields\Textarea;
@@ -144,7 +145,7 @@ class Section {
 	 * @phpstan-param array<string, mixed>       $option
 	 * @phpstan-param class-string<Controllable> $controllable
 	 *
-	 * @return Checkbox|CheckboxGroup|Inline|Select|Text|Textarea|null The generated field, or null if the type is missing or invalid.
+	 * @return Checkbox|CheckboxGroup|Inline|PatternTable|Select|Text|Textarea|null The generated field, or null if the type is missing or invalid.
 	 */
 	private function generate_field( array $option, string $controllable ): ?Field {
 		switch ( $option['type'] ) {
@@ -158,6 +159,8 @@ class Section {
 				return new Checkbox( $this->reaction_type, $option, $controllable );
 			case 'checkbox-group':
 				return new CheckboxGroup( $this->reaction_type, $option, $controllable );
+			case 'pattern-table':
+				return new PatternTable( $this->reaction_type, $option, $controllable );
 			case 'inline':
 				return new Inline( $this->reaction_type, $option, $controllable );
 		}

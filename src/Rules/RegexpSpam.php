@@ -73,49 +73,12 @@ class RegexpSpam extends ControllableBase implements SpamReason {
 			]
 		);
 
-		$patterns = [
-			'asb-gmail-numeric-domain'       => [
-				'host'  => '^(www\.)?\d+\w+\.com$',
-				'body'  => '^\w+\s\d+$',
-				'email' => '@gmail.com$',
-			],
-			'asb-gibberish-strings'          => [
-				'body'   => '\b[a-z]{30}\b',
-				'author' => '\b[a-z]{10}\b',
-				'host'   => '\b[a-z]{10}\b',
-			],
-			'asb-mfunc-injection'            => [
-				'body' => '\<\!.+?mfunc.+?\>',
-			],
-			'asb-spam-keywords-author'       => [
-				'author' => 'moncler|north face|vuitton|handbag|burberry|outlet|prada|cialis|viagra|maillot|oakley|ralph lauren|ray ban|iphone|プラダ|[^\w]?porn[o]?[s]?[^\w]?|[^\w]?pornstar[^\w]?|^20bet$',
-			],
-			'asb-known-spam-hosts'           => [
-				'host' => '^(www\.)?fkbook\.co\.uk$|^(www\.)?nsru\.net$|^(www\.)?goo\.gl$|^(www\.)?bit\.ly$',
-			],
-			'asb-traffic-and-pharma-body'    => [
-				'body' => 'target[t]?ed (visitors|traffic)|viagra|cialis',
-			],
-			'asb-luxury-brand-sale-body'     => [
-				'body' => 'purchase amazing|buy amazing|luxurybrandsale',
-			],
-			'asb-adult-pharma-russian-email' => [
-				// Anchored at the start of a word only, so "sexy" still matches but
-				// "updating", "Sussex" or "validating" do not.
-				'body'  => '\b(dating|sex|lotto|pharmacy)',
-				'email' => '@mail\.ru|@yandex\.',
-			],
-			'asb-shorturl-fm-link-only-body' => [
-				'body'   => '^https?:\/\/shorturl\.fm\/[a-zA-Z0-9]{5}$',
-				'email'  => '@gmail\.com',
-				'author' => '^[A-Z][a-z]+\d{3,4}$',
-			],
-			'asb-binance-referral-url'       => [
-				'rawurl' => '^http[s]?:\/\/(accounts\.)?binance\.com\/[a-zA-Z-]+\/register(-person)?\?ref=[\w]+',
-			],
-		];
-
-		$patterns = array_merge( $patterns, self::get_additional_builtin_patterns() );
+		$patterns = array_map(
+			static function ( array $entry ) {
+				return $entry['pattern'];
+			},
+			self::get_patterns_catalog()
+		);
 
 		$quoted_author = preg_quote( $subject['author'], '/' );
 		if ( $quoted_author ) {
@@ -224,130 +187,255 @@ class RegexpSpam extends ControllableBase implements SpamReason {
 	}
 
 	/**
-	 * Get the additional built-in patterns ported from the "Custom Patterns for Antispam Bee" plugin.
+	 * Get every toggleable pattern, with its label, description and field/regexp map.
 	 *
-	 * These are hand-picked, opinionated patterns that are not useful to every site, which is why
-	 * several of them ship disabled by default (see `get_default_enabled_patterns()`) and all of them
-	 * can be turned off individually from the settings page.
+	 * The single source of truth for the patterns rule: `verify()` flattens it down to the field
+	 * maps it matches against, `get_options()` uses the label and description to list it on the
+	 * settings page, and `get_default_enabled_patterns()` decides which ship enabled.
 	 *
-	 * @return array<string, array<string, string>> Patterns, keyed by identifier.
-	 */
-	private static function get_additional_builtin_patterns(): array {
-		return [
-			'asb-two-uppercase-letters'        => [
-				'body' => '^(?-i:[A-Z]{2})$',
-			],
-			'asb-spam-email-providers'         => [
-				'email' => '@(?:mail\.ru|yandex\.(?:ru|com|by|kz))$',
-			],
-			'asb-provider-lookalike-domains'   => [
-				'email' => '@(?:glmail\.ga|yaghoo\.tk|gmaill\.gq|oogmail\.com|rhiannonathena\.paris-gmail\.top)$',
-			],
-			'asb-invalid-gmail-address'        => [
-				'email' => '^(?![a-z0-9](?:\.?[a-z0-9]){5,29}(?:\+[^@\s]+)?@(?:gmail|googlemail)\.com$).+@(?:gmail|googlemail)\.com$',
-			],
-			'asb-ru-bid-email-domains'         => [
-				'email' => '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.(?:ru|bid)$',
-			],
-			'asb-numbered-adult-domain-author' => [
-				'author' => '(xxx|sex)(\d\d\d)\.(top|xyz)',
-			],
-			'asb-numbered-adult-domain-email'  => [
-				'email' => '(xxx|sex)(\d\d\d)\.(top|xyz)',
-			],
-			'asb-numbered-adult-domain-host'   => [
-				'host' => '(xxx|sex)(\d\d\d)\.(top|xyz)',
-			],
-			'asb-numbered-adult-domain-body'   => [
-				'body' => '(xxx|sex)(\d\d\d)\.(top|xyz)',
-			],
-			'asb-random-letter-strings'        => [
-				'body'   => '^[a-z]{30}$',
-				'author' => '^[a-z]{10,11}$',
-			],
-			'asb-clickbank-link'               => [
-				'body' => '<a\b[^>]*href=["\']https?:\/\/[^"\']+\.hop\.clickbank\.net[^"\']*["\'][^>]*>\s*click here\s*<\/a>',
-			],
-			'asb-weight-loss-template'         => [
-				'body' => '\b(?:weight loss|excess weight)\b.{0,700}\b(?:\d+\s*kg|game-changer)\b.{0,700}<a\b[^>]*>\s*click here\s*<\/a>',
-			],
-			'asb-post-summary-template'        => [
-				'body' => '\b(?:your|this) post\b.{0,350}\bfor more details\b.{0,150}<a\b[^>]*>\s*click here\s*<\/a>',
-			],
-			'asb-elavil-domain'                => [
-				'body' => '\belavil\b',
-				'host' => '^(?:https?:\/\/)?(?:www\.)?elavil365y\.com(?:\/|$)',
-			],
-			'asb-host-without-dot'             => [
-				'host' => '^(?:https?:\/\/)?[^.\/\s]+\/?$',
-			],
-			'asb-numeric-author'               => [
-				'author' => '^\d{5,}$',
-			],
-			'asb-buy-link'                     => [
-				'body' => '^(?=.*\bbuy\b)(?=.*<a\b)',
-			],
-			'asb-pharma-email'                 => [
-				'email' => 'viagra|(?<!spe)cialis|casino',
-			],
-			'asb-pharma-host'                  => [
-				'host' => 'viagra|(?<!spe)cialis|casino',
-			],
-			'asb-traffic-pharma-body'          => [
-				'body' => 'target[t]?ed (?:visitors|traffic)|viagra|(?<!spe)cialis',
-			],
-			'asb-three-links'                  => [
-				'body' => '(?:https?|ftps?):\/\/.*?(?:https?|ftps?):\/\/.*?(?:https?|ftps?):\/\/',
-			],
-			'asb-non-latin-characters'         => [
-				'body' => '\p{Arabic}|\p{Armenian}|\p{Bengali}|\p{Bopomofo}|\p{Braille}|\p{Buhid}|\p{Canadian_Aboriginal}|\p{Cherokee}|\p{Cyrillic}|\p{Devanagari}|\p{Ethiopic}|\p{Georgian}|\p{Greek}|\p{Gujarati}|\p{Gurmukhi}|\p{Han}|\p{Hangul}|\p{Hanunoo}|\p{Hebrew}|\p{Hiragana}|\p{Kannada}|\p{Katakana}|\p{Khmer}|\p{Lao}|\p{Limbu}|\p{Malayalam}|\p{Mongolian}|\p{Myanmar}|\p{Ogham}|\p{Oriya}|\p{Runic}|\p{Sinhala}|\p{Syriac}|\p{Tagalog}|\p{Tagbanwa}|\p{Tamil}|\p{Telugu}|\p{Thaana}|\p{Thai}|\p{Tibetan}|\p{Yi}',
-			],
-		];
-	}
-
-	/**
-	 * Get a human-readable label for every pattern listed on the settings page.
+	 * The 3 author-derived patterns built directly into `verify()` are left out on purpose: their
+	 * regular expression depends on the submitted author name, so they cannot be meaningfully listed
+	 * or toggled on a settings page, and are always applied.
 	 *
-	 * The 3 author-derived patterns built in `verify()` are left out on purpose: their regular
-	 * expression depends on the submitted author name, so they cannot be meaningfully listed or
-	 * toggled on a settings page, and are always applied.
-	 *
-	 * @return array<string, string> Pattern label, keyed by identifier.
+	 * @return array<string, array{label: string, description: string, pattern: array<string, string>}> Patterns, keyed by identifier.
 	 */
 	public static function get_patterns_catalog(): array {
 		return [
-			'asb-gmail-numeric-domain'         => __( 'Gmail address with a numeric domain', 'antispam-bee' ),
-			'asb-gibberish-strings'            => __( 'Gibberish letter strings', 'antispam-bee' ),
-			'asb-mfunc-injection'              => __( 'mfunc code injection', 'antispam-bee' ),
-			'asb-spam-keywords-author'         => __( 'Spam keywords in the author name', 'antispam-bee' ),
-			'asb-known-spam-hosts'             => __( 'Known spam link shorteners', 'antispam-bee' ),
-			'asb-traffic-and-pharma-body'      => __( 'Traffic and pharmacy keywords in the comment', 'antispam-bee' ),
-			'asb-luxury-brand-sale-body'       => __( 'Luxury brand sale spam', 'antispam-bee' ),
-			'asb-adult-pharma-russian-email'   => __( 'Adult or pharmacy keywords with a Mail.ru or Yandex address', 'antispam-bee' ),
-			'asb-shorturl-fm-link-only-body'   => __( 'A lone shorturl.fm link', 'antispam-bee' ),
-			'asb-binance-referral-url'         => __( 'Binance referral link', 'antispam-bee' ),
-			'asb-two-uppercase-letters'        => __( 'Exactly two uppercase letters', 'antispam-bee' ),
-			'asb-spam-email-providers'         => __( 'Mail.ru and Yandex addresses', 'antispam-bee' ),
-			'asb-provider-lookalike-domains'   => __( 'Provider lookalike domains', 'antispam-bee' ),
-			'asb-invalid-gmail-address'        => __( 'Invalid Gmail address', 'antispam-bee' ),
-			'asb-ru-bid-email-domains'         => __( 'Email domains ending in .ru or .bid', 'antispam-bee' ),
-			'asb-numbered-adult-domain-author' => __( 'Adult domain in the author name', 'antispam-bee' ),
-			'asb-numbered-adult-domain-email'  => __( 'Adult domain in the email address', 'antispam-bee' ),
-			'asb-numbered-adult-domain-host'   => __( 'Adult domain in the website', 'antispam-bee' ),
-			'asb-numbered-adult-domain-body'   => __( 'Adult domain in the comment', 'antispam-bee' ),
-			'asb-random-letter-strings'        => __( 'Random letter strings', 'antispam-bee' ),
-			'asb-clickbank-link'               => __( 'ClickBank affiliate link', 'antispam-bee' ),
-			'asb-weight-loss-template'         => __( 'Weight-loss advertisement', 'antispam-bee' ),
-			'asb-post-summary-template'        => __( 'Generic post-summary comment', 'antispam-bee' ),
-			'asb-elavil-domain'                => __( 'Elavil spam domain', 'antispam-bee' ),
-			'asb-host-without-dot'             => __( 'Website without a dot in its hostname', 'antispam-bee' ),
-			'asb-numeric-author'               => __( 'Numeric-only author name', 'antispam-bee' ),
-			'asb-buy-link'                     => __( 'Purchase solicitation with a link', 'antispam-bee' ),
-			'asb-pharma-email'                 => __( 'Pharmaceutical and casino terms in the email address', 'antispam-bee' ),
-			'asb-pharma-host'                  => __( 'Pharmaceutical and casino terms in the website', 'antispam-bee' ),
-			'asb-traffic-pharma-body'          => __( 'Traffic and pharmaceutical terms in the comment', 'antispam-bee' ),
-			'asb-three-links'                  => __( 'At least three links', 'antispam-bee' ),
-			'asb-non-latin-characters'         => __( 'Non-Latin characters', 'antispam-bee' ),
+			'asb-gmail-numeric-domain'         => [
+				'label'       => __( 'Gmail address with a numeric domain', 'antispam-bee' ),
+				'description' => __( 'Detects a numeric Gmail-lookalike domain combined with a short body and a numeric suffix.', 'antispam-bee' ),
+				'pattern'     => [
+					'host'  => '^(www\.)?\d+\w+\.com$',
+					'body'  => '^\w+\s\d+$',
+					'email' => '@gmail.com$',
+				],
+			],
+			'asb-gibberish-strings'            => [
+				'label'       => __( 'Gibberish letter strings', 'antispam-bee' ),
+				'description' => __( 'Detects a string of random lowercase letters in the comment, author name and website.', 'antispam-bee' ),
+				'pattern'     => [
+					'body'   => '\b[a-z]{30}\b',
+					'author' => '\b[a-z]{10}\b',
+					'host'   => '\b[a-z]{10}\b',
+				],
+			],
+			'asb-mfunc-injection'              => [
+				'label'       => __( 'mfunc code injection', 'antispam-bee' ),
+				'description' => __( 'Detects legacy W3 Total Cache "mfunc" code injection attempts in the comment.', 'antispam-bee' ),
+				'pattern'     => [
+					'body' => '\<\!.+?mfunc.+?\>',
+				],
+			],
+			'asb-spam-keywords-author'         => [
+				'label'       => __( 'Spam keywords in the author name', 'antispam-bee' ),
+				'description' => __( 'Detects well-known spam and counterfeit-product keywords in the author name.', 'antispam-bee' ),
+				'pattern'     => [
+					'author' => 'moncler|north face|vuitton|handbag|burberry|outlet|prada|cialis|viagra|maillot|oakley|ralph lauren|ray ban|iphone|プラダ|[^\w]?porn[o]?[s]?[^\w]?|[^\w]?pornstar[^\w]?|^20bet$',
+				],
+			],
+			'asb-known-spam-hosts'             => [
+				'label'       => __( 'Known spam link shorteners', 'antispam-bee' ),
+				'description' => __( 'Detects a handful of known spam link shorteners and domains in the website field.', 'antispam-bee' ),
+				'pattern'     => [
+					'host' => '^(www\.)?fkbook\.co\.uk$|^(www\.)?nsru\.net$|^(www\.)?goo\.gl$|^(www\.)?bit\.ly$',
+				],
+			],
+			'asb-traffic-and-pharma-body'      => [
+				'label'       => __( 'Traffic and pharmacy keywords in the comment', 'antispam-bee' ),
+				'description' => __( 'Detects common traffic/visitor spam phrases or pharmacy keywords in the comment.', 'antispam-bee' ),
+				'pattern'     => [
+					'body' => 'target[t]?ed (visitors|traffic)|viagra|cialis',
+				],
+			],
+			'asb-luxury-brand-sale-body'       => [
+				'label'       => __( 'Luxury brand sale spam', 'antispam-bee' ),
+				'description' => __( 'Detects counterfeit luxury-brand sale phrases in the comment.', 'antispam-bee' ),
+				'pattern'     => [
+					'body' => 'purchase amazing|buy amazing|luxurybrandsale',
+				],
+			],
+			'asb-adult-pharma-russian-email'   => [
+				'label'       => __( 'Adult or pharmacy keywords with a Mail.ru or Yandex address', 'antispam-bee' ),
+				'description' => __( 'Detects adult, lottery or pharmacy keywords in the comment, combined with a Mail.ru or Yandex address.', 'antispam-bee' ),
+				'pattern'     => [
+					// Anchored at the start of a word only, so "sexy" still matches but
+					// "updating", "Sussex" or "validating" do not.
+					'body'  => '\b(dating|sex|lotto|pharmacy)',
+					'email' => '@mail\.ru|@yandex\.',
+				],
+			],
+			'asb-shorturl-fm-link-only-body'   => [
+				'label'       => __( 'A lone shorturl.fm link', 'antispam-bee' ),
+				'description' => __( 'Detects a comment that consists solely of a shorturl.fm link, combined with a Gmail address and a name-plus-digits author pattern.', 'antispam-bee' ),
+				'pattern'     => [
+					'body'   => '^https?:\/\/shorturl\.fm\/[a-zA-Z0-9]{5}$',
+					'email'  => '@gmail\.com',
+					'author' => '^[A-Z][a-z]+\d{3,4}$',
+				],
+			],
+			'asb-binance-referral-url'         => [
+				'label'       => __( 'Binance referral link', 'antispam-bee' ),
+				'description' => __( 'Detects a Binance referral registration link.', 'antispam-bee' ),
+				'pattern'     => [
+					'rawurl' => '^http[s]?:\/\/(accounts\.)?binance\.com\/[a-zA-Z-]+\/register(-person)?\?ref=[\w]+',
+				],
+			],
+			'asb-two-uppercase-letters'        => [
+				'label'       => __( 'Exactly two uppercase letters', 'antispam-bee' ),
+				'description' => __( 'Detects comments whose content consists of exactly two ASCII uppercase letters.', 'antispam-bee' ),
+				'pattern'     => [
+					'body' => '^(?-i:[A-Z]{2})$',
+				],
+			],
+			'asb-spam-email-providers'         => [
+				'label'       => __( 'Mail.ru and Yandex addresses', 'antispam-bee' ),
+				'description' => __( 'Blocks email addresses from Mail.ru and selected Yandex domains.', 'antispam-bee' ),
+				'pattern'     => [
+					'email' => '@(?:mail\.ru|yandex\.(?:ru|com|by|kz))$',
+				],
+			],
+			'asb-provider-lookalike-domains'   => [
+				'label'       => __( 'Provider lookalike domains', 'antispam-bee' ),
+				'description' => __( 'Detects exact Gmail and Yahoo lookalike domains observed in submitted spam.', 'antispam-bee' ),
+				'pattern'     => [
+					'email' => '@(?:glmail\.ga|yaghoo\.tk|gmaill\.gq|oogmail\.com|rhiannonathena\.paris-gmail\.top)$',
+				],
+			],
+			'asb-invalid-gmail-address'        => [
+				'label'       => __( 'Invalid Gmail address', 'antispam-bee' ),
+				'description' => __( 'Detects Gmail and Googlemail addresses that violate Google\'s username syntax rules.', 'antispam-bee' ),
+				'pattern'     => [
+					'email' => '^(?![a-z0-9](?:\.?[a-z0-9]){5,29}(?:\+[^@\s]+)?@(?:gmail|googlemail)\.com$).+@(?:gmail|googlemail)\.com$',
+				],
+			],
+			'asb-ru-bid-email-domains'         => [
+				'label'       => __( 'Email domains ending in .ru or .bid', 'antispam-bee' ),
+				'description' => __( 'Detects email addresses using the .ru or .bid top-level domain.', 'antispam-bee' ),
+				'pattern'     => [
+					'email' => '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.(?:ru|bid)$',
+				],
+			],
+			'asb-numbered-adult-domain-author' => [
+				'label'       => __( 'Adult domain in the author name', 'antispam-bee' ),
+				'description' => __( 'Detects domains such as xxx123.top or sex123.xyz in the author name.', 'antispam-bee' ),
+				'pattern'     => [
+					'author' => '(xxx|sex)(\d\d\d)\.(top|xyz)',
+				],
+			],
+			'asb-numbered-adult-domain-email'  => [
+				'label'       => __( 'Adult domain in the email address', 'antispam-bee' ),
+				'description' => __( 'Detects domains such as xxx123.top or sex123.xyz in the email address.', 'antispam-bee' ),
+				'pattern'     => [
+					'email' => '(xxx|sex)(\d\d\d)\.(top|xyz)',
+				],
+			],
+			'asb-numbered-adult-domain-host'   => [
+				'label'       => __( 'Adult domain in the website', 'antispam-bee' ),
+				'description' => __( 'Detects domains such as xxx123.top or sex123.xyz in the submitted website.', 'antispam-bee' ),
+				'pattern'     => [
+					'host' => '(xxx|sex)(\d\d\d)\.(top|xyz)',
+				],
+			],
+			'asb-numbered-adult-domain-body'   => [
+				'label'       => __( 'Adult domain in the comment', 'antispam-bee' ),
+				'description' => __( 'Detects domains such as xxx123.top or sex123.xyz in the comment text.', 'antispam-bee' ),
+				'pattern'     => [
+					'body' => '(xxx|sex)(\d\d\d)\.(top|xyz)',
+				],
+			],
+			'asb-random-letter-strings'        => [
+				'label'       => __( 'Random letter strings', 'antispam-bee' ),
+				'description' => __( 'Detects 30 lowercase letters in the comment together with 10 or 11 lowercase letters in the author name.', 'antispam-bee' ),
+				'pattern'     => [
+					'body'   => '^[a-z]{30}$',
+					'author' => '^[a-z]{10,11}$',
+				],
+			],
+			'asb-clickbank-link'               => [
+				'label'       => __( 'ClickBank affiliate link', 'antispam-bee' ),
+				'description' => __( 'Detects ClickBank affiliate links using the link text "click here".', 'antispam-bee' ),
+				'pattern'     => [
+					'body' => '<a\b[^>]*href=["\']https?:\/\/[^"\']+\.hop\.clickbank\.net[^"\']*["\'][^>]*>\s*click here\s*<\/a>',
+				],
+			],
+			'asb-weight-loss-template'         => [
+				'label'       => __( 'Weight-loss advertisement', 'antispam-bee' ),
+				'description' => __( 'Detects recurring English weight-loss advertisements with a call-to-action link.', 'antispam-bee' ),
+				'pattern'     => [
+					'body' => '\b(?:weight loss|excess weight)\b.{0,700}\b(?:\d+\s*kg|game-changer)\b.{0,700}<a\b[^>]*>\s*click here\s*<\/a>',
+				],
+			],
+			'asb-post-summary-template'        => [
+				'label'       => __( 'Generic post-summary comment', 'antispam-bee' ),
+				'description' => __( 'Detects English post-summary comments containing "for more details" and a call-to-action link.', 'antispam-bee' ),
+				'pattern'     => [
+					'body' => '\b(?:your|this) post\b.{0,350}\bfor more details\b.{0,150}<a\b[^>]*>\s*click here\s*<\/a>',
+				],
+			],
+			'asb-elavil-domain'                => [
+				'label'       => __( 'Elavil spam domain', 'antispam-bee' ),
+				'description' => __( 'Detects Elavil advertisements when they originate from the repeatedly observed domain.', 'antispam-bee' ),
+				'pattern'     => [
+					'body' => '\belavil\b',
+					'host' => '^(?:https?:\/\/)?(?:www\.)?elavil365y\.com(?:\/|$)',
+				],
+			],
+			'asb-host-without-dot'             => [
+				'label'       => __( 'Website without a dot in its hostname', 'antispam-bee' ),
+				'description' => __( 'Detects invalid author websites whose hostname does not contain a dot.', 'antispam-bee' ),
+				'pattern'     => [
+					'host' => '^(?:https?:\/\/)?[^.\/\s]+\/?$',
+				],
+			],
+			'asb-numeric-author'               => [
+				'label'       => __( 'Numeric-only author name', 'antispam-bee' ),
+				'description' => __( 'Detects author names consisting of at least five digits and nothing else.', 'antispam-bee' ),
+				'pattern'     => [
+					'author' => '^\d{5,}$',
+				],
+			],
+			'asb-buy-link'                     => [
+				'label'       => __( 'Purchase solicitation with a link', 'antispam-bee' ),
+				'description' => __( 'Detects English purchase solicitations that also contain an HTML link.', 'antispam-bee' ),
+				'pattern'     => [
+					'body' => '^(?=.*\bbuy\b)(?=.*<a\b)',
+				],
+			],
+			'asb-pharma-email'                 => [
+				'label'       => __( 'Pharmaceutical and casino terms in the email address', 'antispam-bee' ),
+				'description' => __( 'Detects Viagra, Cialis, or Casino in the email address.', 'antispam-bee' ),
+				'pattern'     => [
+					'email' => 'viagra|(?<!spe)cialis|casino',
+				],
+			],
+			'asb-pharma-host'                  => [
+				'label'       => __( 'Pharmaceutical and casino terms in the website', 'antispam-bee' ),
+				'description' => __( 'Detects Viagra, Cialis, or Casino in the submitted website.', 'antispam-bee' ),
+				'pattern'     => [
+					'host' => 'viagra|(?<!spe)cialis|casino',
+				],
+			],
+			'asb-traffic-pharma-body'          => [
+				'label'       => __( 'Traffic and pharmaceutical terms in the comment', 'antispam-bee' ),
+				'description' => __( 'Detects common English traffic advertisements as well as Viagra or Cialis in the comment text.', 'antispam-bee' ),
+				'pattern'     => [
+					'body' => 'target[t]?ed (?:visitors|traffic)|viagra|(?<!spe)cialis',
+				],
+			],
+			'asb-three-links'                  => [
+				'label'       => __( 'At least three links', 'antispam-bee' ),
+				'description' => __( 'Detects comments containing at least three HTTP(S) or FTP(S) links.', 'antispam-bee' ),
+				'pattern'     => [
+					'body' => '(?:https?|ftps?):\/\/.*?(?:https?|ftps?):\/\/.*?(?:https?|ftps?):\/\/',
+				],
+			],
+			'asb-non-latin-characters'         => [
+				'label'       => __( 'Non-Latin characters', 'antispam-bee' ),
+				'description' => __( 'Detects numerous non-Latin writing systems, including Cyrillic, Arabic and Japanese.', 'antispam-bee' ),
+				'pattern'     => [
+					'body' => '\p{Arabic}|\p{Armenian}|\p{Bengali}|\p{Bopomofo}|\p{Braille}|\p{Buhid}|\p{Canadian_Aboriginal}|\p{Cherokee}|\p{Cyrillic}|\p{Devanagari}|\p{Ethiopic}|\p{Georgian}|\p{Greek}|\p{Gujarati}|\p{Gurmukhi}|\p{Han}|\p{Hangul}|\p{Hanunoo}|\p{Hebrew}|\p{Hiragana}|\p{Kannada}|\p{Katakana}|\p{Khmer}|\p{Lao}|\p{Limbu}|\p{Malayalam}|\p{Mongolian}|\p{Myanmar}|\p{Ogham}|\p{Oriya}|\p{Runic}|\p{Sinhala}|\p{Syriac}|\p{Tagalog}|\p{Tagbanwa}|\p{Tamil}|\p{Telugu}|\p{Thaana}|\p{Thai}|\p{Tibetan}|\p{Yi}',
+				],
+			],
 		];
 	}
 
@@ -524,11 +612,11 @@ class RegexpSpam extends ControllableBase implements SpamReason {
 
 		return [
 			[
-				'type'        => 'checkbox-group',
+				'type'        => 'pattern-table',
 				'option_name' => 'patterns',
 				'label'       => __( 'Patterns', 'antispam-bee' ),
 				'description' => __( 'Deselect a pattern to stop using it for spam detection.', 'antispam-bee' ),
-				'options'     => $catalog,
+				'patterns'    => $catalog,
 				'sanitize'    => function ( $value ) use ( $catalog ) {
 					return Sanitize::checkbox_group( $value, $catalog );
 				},

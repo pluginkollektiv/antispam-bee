@@ -547,22 +547,25 @@ class RegexpSpamTest extends AbstractRuleTestCase {
 	}
 
 	/**
-	 * Every pattern listed on the settings page needs a non-empty, human-readable label, and the
-	 * 3 author-derived patterns (which cannot be listed, since their regular expression depends on
-	 * the submitted author name) must be left out.
+	 * Every pattern listed on the settings page needs a non-empty, human-readable label and
+	 * description, and a non-empty field/regexp map, and the 3 author-derived patterns (which cannot
+	 * be listed, since their regular expression depends on the submitted author name) must be left
+	 * out.
 	 */
 	public function test_get_options_lists_every_catalog_pattern_with_a_label(): void {
 		$catalog = null;
 		foreach ( RegexpSpam::get_options() as $option ) {
 			if ( 'patterns' === ( $option['option_name'] ?? '' ) ) {
-				$catalog = $option['options'];
+				$catalog = $option['patterns'];
 			}
 		}
 
-		self::assertIsArray( $catalog, 'The rule should offer a "patterns" checkbox group' );
+		self::assertIsArray( $catalog, 'The rule should offer a "pattern-table" field' );
 
-		foreach ( $catalog as $slug => $label ) {
-			self::assertNotEmpty( $label, "Pattern \"$slug\" should have a non-empty label" );
+		foreach ( $catalog as $slug => $pattern ) {
+			self::assertNotEmpty( $pattern['label'] ?? '', "Pattern \"$slug\" should have a non-empty label" );
+			self::assertNotEmpty( $pattern['description'] ?? '', "Pattern \"$slug\" should have a non-empty description" );
+			self::assertNotEmpty( $pattern['pattern'] ?? [], "Pattern \"$slug\" should have a non-empty field/regexp map" );
 		}
 
 		foreach ( [ 'asb-author-name-as-link-text', 'asb-author-name-followed-by-url', 'asb-author-name-as-host' ] as $slug ) {
