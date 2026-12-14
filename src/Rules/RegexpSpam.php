@@ -99,8 +99,14 @@ class RegexpSpam extends ControllableBase implements SpamReason {
 			],
 			'asb-adult-pharma-russian-email' => [
 				// Anchored at the start of a word only, so "sexy" still matches but
-				// "updating", "Sussex" or "validating" do not.
-				'body'  => '\b(dating|sex|lotto|pharmacy)',
+				// "updating", "Sussex" or "validating" do not. "porn" and "xxx" are
+				// left unanchored, because link-farm spam from these addresses
+				// routinely glues them into a CamelCase URL slug (e.g.
+				// "ChineseXxxPorn"), where no non-word/word transition ever occurs
+				// for \b to match on. The Cyrillic keywords cover the same spam
+				// when its text is written in Cyrillic rather than leaning on a
+				// Latin host or domain name for the match.
+				'body'  => '\b(dating|sex|lotto|pharmacy|секс|знакомств|лотере|аптек)|porn|xxx',
 				'email' => '@mail\.ru|@yandex\.',
 			],
 			'asb-shorturl-fm-link-only-body' => [
