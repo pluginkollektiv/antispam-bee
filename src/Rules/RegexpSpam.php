@@ -614,7 +614,7 @@ class RegexpSpam extends ControllableBase implements SpamReason {
 			[
 				'type'        => 'pattern-table',
 				'option_name' => 'patterns',
-				'label'       => __( 'Patterns', 'antispam-bee' ),
+				'label'       => __( 'Configure patterns', 'antispam-bee' ),
 				'description' => __( 'Deselect a pattern to stop using it for spam detection.', 'antispam-bee' ),
 				'patterns'    => $catalog,
 				'sanitize'    => function ( $value ) use ( $catalog ) {

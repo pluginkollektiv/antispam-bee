@@ -136,3 +136,12 @@
 	overflow-wrap: anywhere;
 	word-break: break-word;
 }
+
+.asb-pattern-table-details > summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.asb-pattern-table-details table {
+	margin-top: 8px;
+}

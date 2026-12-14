@@ -34,12 +34,27 @@ class PatternTable extends Field implements RenderElement {
 			return;
 		}
 
+		// A native disclosure: keyboard- and screen-reader-accessible without any JavaScript,
+		// and checkboxes inside a closed `<details>` are still part of the form and get
+		// submitted normally, so collapsing it by default loses nothing on save.
+		printf( '<details class="asb-pattern-table-details"><summary>%s</summary>', $this->get_label() );
+
+		$this->maybe_show_description();
+
+		echo '<table class="widefat striped asb-pattern-table">';
+
 		printf(
-			'<p class="asb-pattern-table-label"><strong>%s</strong></p>',
-			$this->get_label()
+			'<caption class="screen-reader-text">%s</caption>',
+			esc_html(
+				sprintf(
+					/* translators: %s: Number of patterns. */
+					_n( '%s pattern', '%s patterns', count( $patterns ), 'antispam-bee' ),
+					number_format_i18n( count( $patterns ) )
+				)
+			)
 		);
 
-		echo '<table class="widefat striped asb-pattern-table"><thead><tr>';
+		echo '<thead><tr>';
 		printf( '<th scope="col">%s</th>', esc_html__( 'Enabled', 'antispam-bee' ) );
 		printf( '<th scope="col">%s</th>', esc_html__( 'Pattern', 'antispam-bee' ) );
 		printf( '<th scope="col">%s</th>', esc_html__( 'Field and regular expression', 'antispam-bee' ) );
@@ -55,7 +70,7 @@ class PatternTable extends Field implements RenderElement {
 
 		echo '</tbody></table>';
 
-		$this->maybe_show_description();
+		echo '</details>';
 	}
 
 	/**
@@ -89,8 +104,10 @@ class PatternTable extends Field implements RenderElement {
 			)
 		);
 
+		// A row header: a screen reader announces it together with the field/regexp cell when
+		// navigating the table by cell, the way a sighted user reads both at a glance.
 		printf(
-			'<td><strong>%1$s</strong><p class="description">%2$s</p></td>',
+			'<th scope="row"><strong>%1$s</strong><p class="description">%2$s</p></th>',
 			esc_html( $label ),
 			esc_html( $description )
 		);
