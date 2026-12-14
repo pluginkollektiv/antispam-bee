@@ -160,6 +160,28 @@ class RegexpSpamTest extends AbstractRuleTestCase {
 			'asb-adult-pharma-russian-email',
 			'asb-shorturl-fm-link-only-body',
 			'asb-binance-referral-url',
+			'asb-two-uppercase-letters',
+			'asb-spam-email-providers',
+			'asb-provider-lookalike-domains',
+			'asb-invalid-gmail-address',
+			'asb-ru-bid-email-domains',
+			'asb-numbered-adult-domain-author',
+			'asb-numbered-adult-domain-email',
+			'asb-numbered-adult-domain-host',
+			'asb-numbered-adult-domain-body',
+			'asb-random-letter-strings',
+			'asb-clickbank-link',
+			'asb-weight-loss-template',
+			'asb-post-summary-template',
+			'asb-elavil-domain',
+			'asb-host-without-dot',
+			'asb-numeric-author',
+			'asb-buy-link',
+			'asb-pharma-email',
+			'asb-pharma-host',
+			'asb-traffic-pharma-body',
+			'asb-three-links',
+			'asb-non-latin-characters',
 			'asb-author-name-as-link-text',
 			'asb-author-name-followed-by-url',
 			'asb-author-name-as-host',
@@ -411,6 +433,144 @@ class RegexpSpamTest extends AbstractRuleTestCase {
 	}
 
 	/**
+	 * Every pattern ported from "Custom Patterns for Antispam Bee" must still catch the kind of
+	 * input it was written for.
+	 *
+	 * `@dataProvider` cannot be used here: `AbstractRuleTestCase::__construct()` always calls
+	 * `parent::__construct()` without forwarding PHPUnit's own `$name`/`$data`/`$dataName`
+	 * arguments, so every subclass in this hierarchy loses whatever data a provider would supply.
+	 */
+	public function test_verify_ported_patterns(): void {
+		// This test checks that every pattern's regular expression still matches its sample input,
+		// regardless of whether it ships enabled or disabled by default, so stub every catalog
+		// pattern as explicitly enabled.
+		$all_patterns = array_fill_keys( array_keys( RegexpSpam::get_patterns_catalog() ), 'on' );
+		when( 'get_option' )->alias(
+			function ( string $option ) use ( $all_patterns ) {
+				if ( 'antispambee_db_version' === $option ) {
+					return '3.0.0';
+				}
+
+				return [
+					'comment' => [
+						'rule_asb_regexp_patterns' => $all_patterns,
+					],
+				];
+			}
+		);
+
+		foreach ( $this->ported_patterns_cases() as $message => $overrides ) {
+			$item = array_merge( self::make_comment(), $overrides );
+
+			self::assertSame( 1, RegexpSpam::verify( $item ), $message );
+		}
+	}
+
+	/**
+	 * @return array<string, array<string, string>> Payload overrides, keyed by assertion message.
+	 */
+	private function ported_patterns_cases(): array {
+		return [
+			'exactly two uppercase ASCII letters should be flagged'                         => [ 'body' => 'EN' ],
+			'a Yandex address should be flagged'                                            => [ 'email' => 'reader@yandex.ru' ],
+			'a Gmail lookalike domain should be flagged'                                    => [ 'email' => 'reader@glmail.ga' ],
+			'a Gmail address violating the username syntax should be flagged'               => [ 'email' => '123@gmail.com' ],
+			'a .ru email domain should be flagged'                                          => [ 'email' => 'reader@example.ru' ],
+			'an adult domain in the author name should be flagged'                          => [ 'author' => 'xxx123.top' ],
+			'an adult domain in the email address should be flagged'                        => [ 'email' => 'contact@xxx123.top' ],
+			'an adult domain in the website should be flagged'                              => [ 'host' => 'sex456.xyz' ],
+			'an adult domain in the comment should be flagged'                              => [ 'body' => 'visit xxx789.top now' ],
+			'random letter strings in the comment and author name should be flagged'        => [
+				'body'   => 'abcdefghijklmnopqrstuvwxyzabcd',
+				'author' => 'abcdefghij',
+			],
+			'a ClickBank affiliate link should be flagged'                                  => [
+				'body' => '<a href="https://aff.hop.clickbank.net/xyz">click here</a>',
+			],
+			'a weight-loss advertisement should be flagged'                                 => [
+				'body' => 'I tried this weight loss program and lost 5 kg fast <a href="https://example.com">click here</a>',
+			],
+			'a generic post-summary comment should be flagged'                              => [
+				'body' => 'I read your post, for more details check this out <a href="https://example.com">click here</a>',
+			],
+			'the Elavil spam domain should be flagged'                                      => [
+				'body' => 'I love elavil so much',
+				'host' => 'elavil365y.com',
+			],
+			'a website without a dot in its hostname should be flagged'                     => [ 'host' => 'localhost' ],
+			'a numeric-only author name should be flagged'                                  => [ 'author' => '123456' ],
+			'a purchase solicitation with a link should be flagged'                         => [
+				'body' => 'please buy this <a href="https://example.com">link</a>',
+			],
+			'pharmaceutical terms in the email address should be flagged'                   => [ 'email' => 'viagra@example.com' ],
+			'pharmaceutical terms in the website should be flagged'                         => [ 'host' => 'viagra-pills.com' ],
+			'traffic advertisement terms in the comment should be flagged'                  => [ 'body' => 'get targeted traffic now' ],
+			'at least three links should be flagged'                                        => [
+				'body' => 'check http://a.example and http://b.example and http://c.example',
+			],
+			'non-Latin characters should be flagged'                                       => [ 'body' => 'Привет мир' ],
+		];
+	}
+
+	/**
+	 * A pattern disabled through the settings page must no longer be applied, while the others
+	 * keep working.
+	 */
+	public function test_verify_respects_disabled_pattern_setting(): void {
+		// A realistic saved option: every pattern that is normally enabled by default, except the
+		// one this test disables (a checked box is stored as 'on', an unchecked one is simply
+		// absent, the same as any other `checkbox-group` field).
+		$enabled_patterns = RegexpSpam::get_default_enabled_patterns();
+		unset( $enabled_patterns['asb-spam-email-providers'] );
+
+		when( 'get_option' )->alias(
+			function ( string $option ) use ( $enabled_patterns ) {
+				if ( 'antispambee_db_version' === $option ) {
+					return '3.0.0';
+				}
+
+				return [
+					'comment' => [
+						'rule_asb_regexp_patterns' => $enabled_patterns,
+					],
+				];
+			}
+		);
+
+		$item          = self::make_comment();
+		$item['email'] = 'reader@yandex.ru';
+
+		self::assertSame( 0, RegexpSpam::verify( $item ), 'A pattern disabled on the settings page should no longer match' );
+
+		$item['author'] = 'Buy Viagra';
+		self::assertSame( 1, RegexpSpam::verify( $item ), 'Other patterns should keep matching while one is disabled' );
+	}
+
+	/**
+	 * Every pattern listed on the settings page needs a non-empty, human-readable label, and the
+	 * 3 author-derived patterns (which cannot be listed, since their regular expression depends on
+	 * the submitted author name) must be left out.
+	 */
+	public function test_get_options_lists_every_catalog_pattern_with_a_label(): void {
+		$catalog = null;
+		foreach ( RegexpSpam::get_options() as $option ) {
+			if ( 'patterns' === ( $option['option_name'] ?? '' ) ) {
+				$catalog = $option['options'];
+			}
+		}
+
+		self::assertIsArray( $catalog, 'The rule should offer a "patterns" checkbox group' );
+
+		foreach ( $catalog as $slug => $label ) {
+			self::assertNotEmpty( $label, "Pattern \"$slug\" should have a non-empty label" );
+		}
+
+		foreach ( [ 'asb-author-name-as-link-text', 'asb-author-name-followed-by-url', 'asb-author-name-as-host' ] as $slug ) {
+			self::assertArrayNotHasKey( $slug, $catalog, "The author-derived pattern \"$slug\" should not be listed" );
+		}
+	}
+
+	/**
 	 * Set up the test environment.
 	 *
 	 * @return void
@@ -419,5 +579,23 @@ class RegexpSpamTest extends AbstractRuleTestCase {
 		parent::set_up();
 
 		when( 'wp_parse_url' )->alias( 'parse_url' );
+
+		if ( ! defined( 'AntispamBee\MAIN_PLUGIN_FILE' ) ) {
+			define( 'AntispamBee\MAIN_PLUGIN_FILE', dirname( __DIR__, 3 ) . '/antispam_bee.php' );
+		}
+
+		// Keep the plugin update logic, which the settings run into, from touching the database.
+		when( 'get_file_data' )->justReturn( [ 'Version' => '3.0.0' ] );
+
+		when( 'get_option' )->alias(
+			function ( string $option ) {
+				if ( 'antispambee_db_version' === $option ) {
+					return '3.0.0';
+				}
+
+				// No stored patterns option, so every pattern defaults to enabled.
+				return [];
+			}
+		);
 	}
 }

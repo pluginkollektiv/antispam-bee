@@ -8,6 +8,14 @@
     * Allows using Antispam Bee rules for other reactions than comments, for example, forms
     * The built-in patterns of the regular expression rule now have stable identifiers as array keys,
       so single patterns can be removed or modified via the `antispam_bee_patterns` filter
+    * Every pattern of the regular expression rule, built-in or added through the `antispam_bee_patterns`
+      filter, can now be switched on or off individually on the settings page, instead of only the whole
+      rule
+    * 22 additional, hand-picked patterns (ported from the third-party "Custom Patterns for Antispam
+      Bee" plugin) are now built in; 16 of them ship enabled by default and 6 ship disabled, because
+      they are either too broad for every site (for example blocking entire email providers or TLDs, or
+      any non-Latin script) or tied to a single, stale historical spam campaign. Sites upgrading from
+      2.x get the same enabled set as a fresh install
     * A new `ANTISPAM_BEE_SPAM_LOG` constant replaces `ANTISPAM_BEE_LOG_FILE` and writes a
       `key=value` format with an ISO 8601 timestamp, records the reasons an item was detected and
       supports reactions other than comments. `ANTISPAM_BEE_LOG_FILE` still works and keeps writing
@@ -87,6 +95,15 @@
     * Die eingebauten Patterns der Regular-Expression-Regel haben nun feste Bezeichner als Array-Keys,
       sodass einzelne Patterns über den Filter `antispam_bee_patterns` entfernt oder angepasst werden
       können
+    * Jedes Pattern der Regular-Expression-Regel, ob eingebaut oder über den Filter
+      `antispam_bee_patterns` hinzugefügt, lässt sich nun einzeln auf der Einstellungsseite an- oder
+      abschalten, statt nur die gesamte Regel
+    * 22 weitere, handverlesene Patterns (übernommen aus dem Drittanbieter-Plugin "Custom Patterns for
+      Antispam Bee") sind nun eingebaut; 16 davon sind standardmäßig aktiviert, 6 standardmäßig
+      deaktiviert, da sie entweder für viele Websites zu breit greifen (zum Beispiel ganze
+      E-Mail-Anbieter oder TLDs, oder jede nicht-lateinische Schrift blockieren) oder an eine einzelne,
+      inzwischen veraltete Spam-Kampagne gebunden sind. Websites, die von 2.x aktualisieren, erhalten
+      dieselbe aktivierte Auswahl wie eine Neuinstallation
     * Die neue Konstante `ANTISPAM_BEE_SPAM_LOG` ersetzt `ANTISPAM_BEE_LOG_FILE` und schreibt ein
       `key=value`-Format mit einem ISO-8601-Zeitstempel, enthält die Gründe der Erkennung und
       unterstützt auch andere Reaktionen als Kommentare. `ANTISPAM_BEE_LOG_FILE` funktioniert

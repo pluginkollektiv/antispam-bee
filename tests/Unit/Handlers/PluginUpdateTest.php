@@ -4,6 +4,7 @@ namespace AntispamBee\Tests\Unit\Handlers;
 
 use AntispamBee\Handlers\PluginUpdate;
 use AntispamBee\Helpers\Settings;
+use AntispamBee\Rules\RegexpSpam;
 use ReflectionProperty;
 use RuntimeException;
 use Yoast\WPTestUtils\BrainMonkey\TestCase;
@@ -271,6 +272,36 @@ class PluginUpdateTest extends TestCase {
 		$this->assertSame( '', $general['general_statistics_on_dashboard_active'], 'A missing legacy option migrates as disabled.' );
 		$this->assertSame( '', $general['general_ignore_linkbacks_active'], 'A missing legacy option migrates as disabled.' );
 		$this->assertSame( '', $general['general_delete_data_on_uninstall_active'], 'A missing legacy option migrates as disabled.' );
+	}
+
+	/**
+	 * Migrating from 2.x seeds the new regular-expression pattern toggles with every pattern that
+	 * ships enabled by default, and leaves out the ones that ship disabled, for both the comment
+	 * and the linkback reaction type.
+	 *
+	 * @return void
+	 */
+	public function test_regexp_patterns_are_seeded_on_migration_from_2x(): void {
+		$this->stub_options(
+			[
+				'antispam_bee'          => [ 'regexp_check' => 1 ],
+				'antispambee_db_version' => '1.02',
+			]
+		);
+
+		PluginUpdate::maybe_run_plugin_updated_logic();
+
+		$default_enabled_patterns = RegexpSpam::get_default_enabled_patterns();
+
+		foreach ( [ 'comment', 'linkback' ] as $reaction_type ) {
+			$stored_patterns = $this->written_options[ Settings::OPTION_NAME ][ $reaction_type ]['rule_asb_regexp_patterns'];
+
+			$this->assertSame(
+				$default_enabled_patterns,
+				$stored_patterns,
+				"The $reaction_type patterns should match the default-enabled set exactly"
+			);
+		}
 	}
 
 	/**

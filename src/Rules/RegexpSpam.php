@@ -7,6 +7,8 @@
 
 namespace AntispamBee\Rules;
 
+use AntispamBee\Helpers\Sanitize;
+use AntispamBee\Helpers\Settings;
 use AntispamBee\Helpers\TextHelper;
 use AntispamBee\Interfaces\SpamReason;
 
@@ -113,6 +115,8 @@ class RegexpSpam extends ControllableBase implements SpamReason {
 			],
 		];
 
+		$patterns = array_merge( $patterns, self::get_additional_builtin_patterns() );
+
 		$quoted_author = preg_quote( $subject['author'], '/' );
 		if ( $quoted_author ) {
 			$patterns['asb-author-name-as-link-text']    = [
@@ -164,8 +168,19 @@ class RegexpSpam extends ControllableBase implements SpamReason {
 			return 0;
 		}
 
-		foreach ( $patterns as $pattern ) {
+		$disabled_patterns = self::get_disabled_patterns( (string) ( $item['reaction_type'] ?? 'comment' ) );
+
+		foreach ( $patterns as $slug => $pattern ) {
 			$hits = [];
+
+			// A pattern can be individually disabled from the settings page, but only
+			// if it is one of the catalog patterns listed there in the first place —
+			// a pattern added through the filter without a known identifier, or under
+			// one not in the catalog, is always applied, exactly as before this was
+			// introduced.
+			if ( is_string( $slug ) && isset( $disabled_patterns[ $slug ] ) ) {
+				continue;
+			}
 
 			// A pattern with no fields left to check (emptied out through the filter
 			// above) must not match by default: count( [] ) === count( [] ) would
@@ -206,6 +221,187 @@ class RegexpSpam extends ControllableBase implements SpamReason {
 		}
 
 		return 0;
+	}
+
+	/**
+	 * Get the additional built-in patterns ported from the "Custom Patterns for Antispam Bee" plugin.
+	 *
+	 * These are hand-picked, opinionated patterns that are not useful to every site, which is why
+	 * several of them ship disabled by default (see `get_default_enabled_patterns()`) and all of them
+	 * can be turned off individually from the settings page.
+	 *
+	 * @return array<string, array<string, string>> Patterns, keyed by identifier.
+	 */
+	private static function get_additional_builtin_patterns(): array {
+		return [
+			'asb-two-uppercase-letters'        => [
+				'body' => '^(?-i:[A-Z]{2})$',
+			],
+			'asb-spam-email-providers'         => [
+				'email' => '@(?:mail\.ru|yandex\.(?:ru|com|by|kz))$',
+			],
+			'asb-provider-lookalike-domains'   => [
+				'email' => '@(?:glmail\.ga|yaghoo\.tk|gmaill\.gq|oogmail\.com|rhiannonathena\.paris-gmail\.top)$',
+			],
+			'asb-invalid-gmail-address'        => [
+				'email' => '^(?![a-z0-9](?:\.?[a-z0-9]){5,29}(?:\+[^@\s]+)?@(?:gmail|googlemail)\.com$).+@(?:gmail|googlemail)\.com$',
+			],
+			'asb-ru-bid-email-domains'         => [
+				'email' => '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.(?:ru|bid)$',
+			],
+			'asb-numbered-adult-domain-author' => [
+				'author' => '(xxx|sex)(\d\d\d)\.(top|xyz)',
+			],
+			'asb-numbered-adult-domain-email'  => [
+				'email' => '(xxx|sex)(\d\d\d)\.(top|xyz)',
+			],
+			'asb-numbered-adult-domain-host'   => [
+				'host' => '(xxx|sex)(\d\d\d)\.(top|xyz)',
+			],
+			'asb-numbered-adult-domain-body'   => [
+				'body' => '(xxx|sex)(\d\d\d)\.(top|xyz)',
+			],
+			'asb-random-letter-strings'        => [
+				'body'   => '^[a-z]{30}$',
+				'author' => '^[a-z]{10,11}$',
+			],
+			'asb-clickbank-link'               => [
+				'body' => '<a\b[^>]*href=["\']https?:\/\/[^"\']+\.hop\.clickbank\.net[^"\']*["\'][^>]*>\s*click here\s*<\/a>',
+			],
+			'asb-weight-loss-template'         => [
+				'body' => '\b(?:weight loss|excess weight)\b.{0,700}\b(?:\d+\s*kg|game-changer)\b.{0,700}<a\b[^>]*>\s*click here\s*<\/a>',
+			],
+			'asb-post-summary-template'        => [
+				'body' => '\b(?:your|this) post\b.{0,350}\bfor more details\b.{0,150}<a\b[^>]*>\s*click here\s*<\/a>',
+			],
+			'asb-elavil-domain'                => [
+				'body' => '\belavil\b',
+				'host' => '^(?:https?:\/\/)?(?:www\.)?elavil365y\.com(?:\/|$)',
+			],
+			'asb-host-without-dot'             => [
+				'host' => '^(?:https?:\/\/)?[^.\/\s]+\/?$',
+			],
+			'asb-numeric-author'               => [
+				'author' => '^\d{5,}$',
+			],
+			'asb-buy-link'                     => [
+				'body' => '^(?=.*\bbuy\b)(?=.*<a\b)',
+			],
+			'asb-pharma-email'                 => [
+				'email' => 'viagra|(?<!spe)cialis|casino',
+			],
+			'asb-pharma-host'                  => [
+				'host' => 'viagra|(?<!spe)cialis|casino',
+			],
+			'asb-traffic-pharma-body'          => [
+				'body' => 'target[t]?ed (?:visitors|traffic)|viagra|(?<!spe)cialis',
+			],
+			'asb-three-links'                  => [
+				'body' => '(?:https?|ftps?):\/\/.*?(?:https?|ftps?):\/\/.*?(?:https?|ftps?):\/\/',
+			],
+			'asb-non-latin-characters'         => [
+				'body' => '\p{Arabic}|\p{Armenian}|\p{Bengali}|\p{Bopomofo}|\p{Braille}|\p{Buhid}|\p{Canadian_Aboriginal}|\p{Cherokee}|\p{Cyrillic}|\p{Devanagari}|\p{Ethiopic}|\p{Georgian}|\p{Greek}|\p{Gujarati}|\p{Gurmukhi}|\p{Han}|\p{Hangul}|\p{Hanunoo}|\p{Hebrew}|\p{Hiragana}|\p{Kannada}|\p{Katakana}|\p{Khmer}|\p{Lao}|\p{Limbu}|\p{Malayalam}|\p{Mongolian}|\p{Myanmar}|\p{Ogham}|\p{Oriya}|\p{Runic}|\p{Sinhala}|\p{Syriac}|\p{Tagalog}|\p{Tagbanwa}|\p{Tamil}|\p{Telugu}|\p{Thaana}|\p{Thai}|\p{Tibetan}|\p{Yi}',
+			],
+		];
+	}
+
+	/**
+	 * Get a human-readable label for every pattern listed on the settings page.
+	 *
+	 * The 3 author-derived patterns built in `verify()` are left out on purpose: their regular
+	 * expression depends on the submitted author name, so they cannot be meaningfully listed or
+	 * toggled on a settings page, and are always applied.
+	 *
+	 * @return array<string, string> Pattern label, keyed by identifier.
+	 */
+	public static function get_patterns_catalog(): array {
+		return [
+			'asb-gmail-numeric-domain'         => __( 'Gmail address with a numeric domain', 'antispam-bee' ),
+			'asb-gibberish-strings'            => __( 'Gibberish letter strings', 'antispam-bee' ),
+			'asb-mfunc-injection'              => __( 'mfunc code injection', 'antispam-bee' ),
+			'asb-spam-keywords-author'         => __( 'Spam keywords in the author name', 'antispam-bee' ),
+			'asb-known-spam-hosts'             => __( 'Known spam link shorteners', 'antispam-bee' ),
+			'asb-traffic-and-pharma-body'      => __( 'Traffic and pharmacy keywords in the comment', 'antispam-bee' ),
+			'asb-luxury-brand-sale-body'       => __( 'Luxury brand sale spam', 'antispam-bee' ),
+			'asb-adult-pharma-russian-email'   => __( 'Adult or pharmacy keywords with a Mail.ru or Yandex address', 'antispam-bee' ),
+			'asb-shorturl-fm-link-only-body'   => __( 'A lone shorturl.fm link', 'antispam-bee' ),
+			'asb-binance-referral-url'         => __( 'Binance referral link', 'antispam-bee' ),
+			'asb-two-uppercase-letters'        => __( 'Exactly two uppercase letters', 'antispam-bee' ),
+			'asb-spam-email-providers'         => __( 'Mail.ru and Yandex addresses', 'antispam-bee' ),
+			'asb-provider-lookalike-domains'   => __( 'Provider lookalike domains', 'antispam-bee' ),
+			'asb-invalid-gmail-address'        => __( 'Invalid Gmail address', 'antispam-bee' ),
+			'asb-ru-bid-email-domains'         => __( 'Email domains ending in .ru or .bid', 'antispam-bee' ),
+			'asb-numbered-adult-domain-author' => __( 'Adult domain in the author name', 'antispam-bee' ),
+			'asb-numbered-adult-domain-email'  => __( 'Adult domain in the email address', 'antispam-bee' ),
+			'asb-numbered-adult-domain-host'   => __( 'Adult domain in the website', 'antispam-bee' ),
+			'asb-numbered-adult-domain-body'   => __( 'Adult domain in the comment', 'antispam-bee' ),
+			'asb-random-letter-strings'        => __( 'Random letter strings', 'antispam-bee' ),
+			'asb-clickbank-link'               => __( 'ClickBank affiliate link', 'antispam-bee' ),
+			'asb-weight-loss-template'         => __( 'Weight-loss advertisement', 'antispam-bee' ),
+			'asb-post-summary-template'        => __( 'Generic post-summary comment', 'antispam-bee' ),
+			'asb-elavil-domain'                => __( 'Elavil spam domain', 'antispam-bee' ),
+			'asb-host-without-dot'             => __( 'Website without a dot in its hostname', 'antispam-bee' ),
+			'asb-numeric-author'               => __( 'Numeric-only author name', 'antispam-bee' ),
+			'asb-buy-link'                     => __( 'Purchase solicitation with a link', 'antispam-bee' ),
+			'asb-pharma-email'                 => __( 'Pharmaceutical and casino terms in the email address', 'antispam-bee' ),
+			'asb-pharma-host'                  => __( 'Pharmaceutical and casino terms in the website', 'antispam-bee' ),
+			'asb-traffic-pharma-body'          => __( 'Traffic and pharmaceutical terms in the comment', 'antispam-bee' ),
+			'asb-three-links'                  => __( 'At least three links', 'antispam-bee' ),
+			'asb-non-latin-characters'         => __( 'Non-Latin characters', 'antispam-bee' ),
+		];
+	}
+
+	/**
+	 * Get the patterns that ship enabled by default.
+	 *
+	 * A handful of the ported patterns are too broad (blocking entire legitimate email providers or
+	 * TLDs, or any non-Latin script) or too narrow/stale (tied to a single historical spam campaign)
+	 * to be useful for every site, so they ship disabled until an administrator opts in.
+	 *
+	 * Used both as the default for a fresh install (see `Settings::$defaults`) and to seed existing
+	 * installs migrating from Antispam Bee 2.x (see `PluginUpdate::run_migration_steps()`), so both
+	 * start from the same enabled set.
+	 *
+	 * @return array<string, string> `'on'`, keyed by every pattern identifier enabled by default.
+	 */
+	public static function get_default_enabled_patterns(): array {
+		$disabled_by_default = [
+			'asb-spam-email-providers' => true,
+			'asb-ru-bid-email-domains' => true,
+			'asb-elavil-domain'        => true,
+			'asb-buy-link'             => true,
+			'asb-three-links'          => true,
+			'asb-non-latin-characters' => true,
+		];
+
+		return array_fill_keys(
+			array_diff( array_keys( self::get_patterns_catalog() ), array_keys( $disabled_by_default ) ),
+			'on'
+		);
+	}
+
+	/**
+	 * Get the catalog patterns currently disabled for a reaction type.
+	 *
+	 * @param string $reaction_type The reaction type (e.g. comment, linkback).
+	 *
+	 * @return array<string, true> `true`, keyed by every disabled pattern identifier.
+	 */
+	private static function get_disabled_patterns( string $reaction_type ): array {
+		$stored = Settings::get_option( static::get_option_name( 'patterns' ), $reaction_type );
+
+		if ( ! is_array( $stored ) ) {
+			return [];
+		}
+
+		$disabled = [];
+		foreach ( self::get_patterns_catalog() as $slug => $label ) {
+			if ( ! isset( $stored[ $slug ] ) || 'on' !== $stored[ $slug ] ) {
+				$disabled[ $slug ] = true;
+			}
+		}
+
+		return $disabled;
 	}
 
 	/**
@@ -314,5 +510,29 @@ class RegexpSpam extends ControllableBase implements SpamReason {
 	 */
 	public static function get_reason_text(): string {
 		return _x( 'RegExp match', 'spam-reason-text', 'antispam-bee' );
+	}
+
+	/**
+	 * Get the rule options.
+	 *
+	 * {@inheritDoc}
+	 *
+	 * @return array<int, array<string, mixed>> The rule options.
+	 */
+	public static function get_options(): array {
+		$catalog = self::get_patterns_catalog();
+
+		return [
+			[
+				'type'        => 'checkbox-group',
+				'option_name' => 'patterns',
+				'label'       => __( 'Patterns', 'antispam-bee' ),
+				'description' => __( 'Deselect a pattern to stop using it for spam detection.', 'antispam-bee' ),
+				'options'     => $catalog,
+				'sanitize'    => function ( $value ) use ( $catalog ) {
+					return Sanitize::checkbox_group( $value, $catalog );
+				},
+			],
+		];
 	}
 }

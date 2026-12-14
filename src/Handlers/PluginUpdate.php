@@ -8,6 +8,7 @@
 namespace AntispamBee\Handlers;
 
 use AntispamBee\Helpers\Settings;
+use AntispamBee\Rules\RegexpSpam;
 use Throwable;
 use const AntispamBee\MAIN_PLUGIN_FILE;
 
@@ -490,12 +491,15 @@ class PluginUpdate {
 			 * raised before the migration runs, it is then never retried. A missing key means the
 			 * feature did not exist yet, so it is migrated as disabled.
 			 */
+			$default_enabled_patterns = RegexpSpam::get_default_enabled_patterns();
+
 			$new_options = [
 				'comment'    => [
 					'post_processor_asb_delete_spam_active' => isset( $options['flag_spam'] ) && ! $options['flag_spam'] ? 'on' : '',
 					'post_processor_asb_send_email_active' => empty( $options['email_notify'] ) ? '' : 'on',
 					'post_processor_asb_save_reason_active' => isset( $options['no_notice'] ) && ! $options['no_notice'] ? 'on' : '',
 					'rule_asb_regexp_active'               => empty( $options['regexp_check'] ) ? '' : 'on',
+					'rule_asb_regexp_patterns'             => $default_enabled_patterns,
 					'rule_asb_honeypot_active'             => 'on',
 					'rule_asb_honeypot_output_buffer'      => self::legacy_output_buffer_enabled( $options ) ? 'on' : '',
 					'rule_asb_db_spam_active'              => empty( $options['spam_ip'] ) ? '' : 'on',
@@ -516,6 +520,7 @@ class PluginUpdate {
 					'post_processor_asb_send_email_active' => empty( $options['email_notify'] ) ? '' : 'on',
 					'post_processor_asb_save_reason_active' => isset( $options['no_notice'] ) && ! $options['no_notice'] ? 'on' : '',
 					'rule_asb_regexp_active'               => empty( $options['regexp_check'] ) ? '' : 'on',
+					'rule_asb_regexp_patterns'             => $default_enabled_patterns,
 					'rule_asb_db_spam_active'              => empty( $options['spam_ip'] ) ? '' : 'on',
 					'post_processor_asb_delete_for_reasons_active' => empty( $options['reasons_enable'] ) ? '' : 'on',
 					'post_processor_asb_delete_for_reasons_reasons' => $delete_reasons,

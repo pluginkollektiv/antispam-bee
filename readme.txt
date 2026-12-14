@@ -72,7 +72,7 @@ If the comments are sent to the `admin-ajax.php`, the `antispam_bee_disallow_aja
 ### How can I customize the regular expressions used for spam detection? ###
 The "Regular Expression" rule ships with a set of built-in patterns that can be adjusted via the `antispam_bee_patterns` filter. Every pattern is an array of subject fields (`ip`, `host`, `rawurl`, `body`, `email`, `author`, `useragent`) mapped to a regular expression without delimiters. All fields of a pattern must match for a reaction to be flagged as spam.
 
-Each built-in pattern has a stable identifier as its array key (prefixed with `asb-`), so single patterns can be removed or modified without touching the others:
+Each built-in pattern has a stable identifier as its array key (prefixed with `asb-`), so single patterns can be removed or modified without touching the others. Every pattern, built-in or added through the filter, can also be switched on or off individually on the settings page, under the "Regular Expression" rule:
 
 `
 add_filter( 'antispam_bee_patterns', function ( $patterns ) {
@@ -172,6 +172,8 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
     * Allows extending Antispam Bee with your own rules
     * Allows using Antispam Bee rules for other reactions than comments, for example, forms
     * The built-in patterns of the regular expression rule now have stable identifiers as array keys, so single patterns can be removed or modified via the `antispam_bee_patterns` filter
+    * Every pattern of the regular expression rule, built-in or added through the `antispam_bee_patterns` filter, can now be switched on or off individually on the settings page, instead of only the whole rule
+    * 22 additional, hand-picked patterns (ported from the third-party "Custom Patterns for Antispam Bee" plugin) are now built in; 16 of them ship enabled by default and 6 ship disabled, because they are either too broad for every site (for example blocking entire email providers or TLDs, or any non-Latin script) or tied to a single, stale historical spam campaign. Sites upgrading from 2.x get the same enabled set as a fresh install
     * A new `ANTISPAM_BEE_SPAM_LOG` constant replaces `ANTISPAM_BEE_LOG_FILE` and writes a `key=value` format with an ISO 8601 timestamp, records the reasons an item was detected and supports reactions other than comments. `ANTISPAM_BEE_LOG_FILE` still works and keeps writing the old format until 4.0. Fail2Ban filters written for the old format need to be updated to match `ip=<HOST>` once you switch
     * The spam log and the debug log are configured the same way: `ANTISPAM_BEE_SPAM_LOG` and `ANTISPAM_BEE_DEBUG_LOG` take a file path, or `true` for a generated file name, and `ANTISPAM_BEE_SPAM_LOG_DIR` and `ANTISPAM_BEE_DEBUG_LOG_DIR` set the directory for a generated name. `ANTISPAM_BEE_LOG_FILE` and `ANTISPAM_BEE_DEBUG_MODE_ENABLED` are deprecated and show a notice in the admin
     * The honeypot now also works with themes that render the comment field as a text input instead of a textarea

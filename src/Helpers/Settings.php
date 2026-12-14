@@ -8,6 +8,7 @@
 namespace AntispamBee\Helpers;
 
 use AntispamBee\Handlers\PluginUpdate;
+use AntispamBee\Rules\RegexpSpam;
 
 // phpcs:disable Universal.NamingConventions.NoReservedKeywordParameterNames.arrayFound
 
@@ -20,7 +21,7 @@ class Settings {
 	/**
 	 * Default options.
 	 *
-	 * @var array<string, array<string, string>>
+	 * @var array<string, array<string, mixed>>
 	 */
 	protected static $defaults = [
 		'comment'  => [
@@ -101,6 +102,14 @@ class Settings {
 	 * @return array<string, array<string, mixed>> The default options, keyed by reaction type.
 	 */
 	public static function get_defaults(): array {
+		$defaults = self::$defaults;
+
+		// Computed rather than hardcoded, since the patterns enabled by default are the single
+		// source of truth shared with the 2.x-to-3.0 migration (`PluginUpdate::run_migration_steps()`).
+		$default_enabled_patterns                         = RegexpSpam::get_default_enabled_patterns();
+		$defaults['comment']['rule_asb_regexp_patterns']  = $default_enabled_patterns;
+		$defaults['linkback']['rule_asb_regexp_patterns'] = $default_enabled_patterns;
+
 		/**
 		 * Filters the default options, keyed by reaction type.
 		 *
@@ -119,7 +128,7 @@ class Settings {
 		 *
 		 * @param array $defaults The default options, keyed by reaction type.
 		 */
-		return (array) apply_filters( 'antispam_bee_default_options', self::$defaults );
+		return (array) apply_filters( 'antispam_bee_default_options', $defaults );
 	}
 
 	/**
