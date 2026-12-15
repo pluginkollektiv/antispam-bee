@@ -323,12 +323,24 @@ class Honeypot {
 			$processor->set_attribute( 'id', self::get_secret_id_for_post() );
 		}
 
+		// A single-use marker, never persisted or cached, purely to relocate the
+		// field below after reserializing. $secret_name/$secret_id must stay
+		// stable across a page cache's lifetime and wp-config.php salt rotation
+		// (see get_secret()), which also means they are plain markup an attacker
+		// can read from any page load — not a value only this request could
+		// produce. Anchoring the splice on them let an attacker who already knew
+		// the secret plant the same text in earlier page content (an approved
+		// comment, a "recent comments" widget) and shift or suppress the
+		// injection. A marker fresh on every call cannot have existed anywhere
+		// on the page before this request, so it cannot be preseeded that way.
+		$anchor_attr   = 'data-ab-hp-anchor';
+		$anchor_marker = wp_generate_password( 32, false );
+		$processor->set_attribute( $anchor_attr, $anchor_marker );
+
 		$html = $processor->get_updated_html();
 
-		// Find where to splice the static decoy in from the secret name this
-		// method just set: a high-entropy, server-generated value the attacker
-		// cannot predict or plant ahead of time, unlike the field's original name.
-		$anchor_pos = strpos( $html, 'name="' . esc_attr( $secret_name ) . '"' );
+		$needle     = $anchor_attr . '="' . esc_attr( $anchor_marker ) . '"';
+		$anchor_pos = strpos( $html, $needle );
 		$close_pos  = false === $anchor_pos ? false : strpos( $html, '</textarea>', $anchor_pos );
 		if ( false === $close_pos ) {
 			return $html;
@@ -337,6 +349,11 @@ class Honeypot {
 
 		$decoy = '<textarea ' . self::build_decoy_attributes_string( (string) $original_id, $original_name ) . '></textarea>';
 		$html  = substr( $html, 0, $insert_at ) . $decoy . substr( $html, $insert_at );
+
+		// Strip the temporary anchor so it never reaches the response or a page
+		// cache; safe as a plain string replace because the marker is fresh and
+		// high-entropy, so it cannot occur anywhere else in $html.
+		$html = str_replace( ' ' . $needle, '', $html );
 
 		if ( is_string( $original_id ) ) {
 			$html .= self::build_id_swap_script( $original_id );
