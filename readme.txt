@@ -194,6 +194,7 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
     * Fix: The regular expression rule no longer flags ordinary words that only contain a spam keyword, such as "updating" or "Sussex" from a `mail.ru` or `yandex` address, or a short author name such as "Ed" at the end of "linked" when a URL follows
     * Fix: A comment or an author name that is just "0" is no longer flagged as empty data
     * Fix: Deleting old spam now measures the age of a comment in UTC. The database server's local time was compared with the comment's UTC date, so on a server not running in UTC, spam was deleted a few hours too early or too late
+    * Fix: Deleting old spam now works in batches, so a large backlog is cleaned up step by step instead of in a single statement that may never finish. The comments table is only optimized if spam was deleted
 
 ### 2.11.12 ###
   * Fix: Fatal error in the dashboard spam counter (Thanks @robertstaddon!)
