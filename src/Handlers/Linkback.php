@@ -27,11 +27,15 @@ class Linkback extends Reaction {
 	/**
 	 * Process a linkback.
 	 *
-	 * @param array<string, mixed> $reaction Linkback to process.
+	 * @param mixed $reaction Linkback to process.
 	 *
-	 * @return array<string, mixed> Processed linkback.
+	 * @return mixed Processed linkback.
 	 */
-	public static function process( array $reaction ): array {
+	public static function process( $reaction ) {
+		if ( ! is_array( $reaction ) ) {
+			return $reaction;
+		}
+
 		if ( ! ContentTypeHelper::reaction_is_one_of( $reaction, [ 'pingback', 'trackback', 'pings' ], 'linkback' ) ) {
 			return $reaction;
 		}
@@ -52,9 +56,14 @@ class Linkback extends Reaction {
 	 * rules can treat every payload value uniformly.
 	 *
 	 * @param array<string, mixed> $reaction Raw linkback data.
+	 * @param bool                 $slashed  Whether the linkback data is slashed.
 	 * @return array<string, mixed> Normalized payload.
 	 */
-	protected static function build_payload( array $reaction ): array {
+	protected static function build_payload( array $reaction, bool $slashed = true ): array {
+		if ( $slashed ) {
+			$reaction = wp_unslash( $reaction );
+		}
+
 		$url = self::scalar( $reaction['comment_author_url'] ?? '' );
 
 		return [
@@ -65,7 +74,7 @@ class Linkback extends Reaction {
 			'body'          => self::scalar( $reaction['comment_content'] ?? '' ),
 			'email'         => '',
 			'author'        => self::scalar( $reaction['comment_author'] ?? '' ),
-			'useragent'     => '',
+			'useragent'     => self::scalar( $reaction['comment_agent'] ?? '' ),
 			'post_id'       => self::scalar( $reaction['comment_post_ID'] ?? null ),
 		];
 	}
@@ -73,14 +82,19 @@ class Linkback extends Reaction {
 	/**
 	 * Normalize a possibly array-valued linkback field to a scalar.
 	 *
+	 * Nested arrays are flattened all the way down, because a single `reset()`
+	 * peels one level only and would hand an array to string-typed sinks such as
+	 * `DataHelper::parse_url()` or `preg_quote()`. An array that holds nothing
+	 * becomes an empty string rather than the `false` that `reset()` returns.
+	 *
 	 * @param mixed $value Raw field value.
-	 * @return mixed First element for arrays, the value otherwise.
+	 * @return mixed First scalar for arrays, the value otherwise.
 	 */
 	private static function scalar( $value ) {
-		if ( is_array( $value ) ) {
-			return reset( $value );
+		while ( is_array( $value ) ) {
+			$value = reset( $value );
 		}
 
-		return $value;
+		return false === $value ? '' : $value;
 	}
 }

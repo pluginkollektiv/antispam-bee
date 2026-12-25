@@ -3,9 +3,9 @@
 * Tags:              anti-spam, antispam, comments, spam filter, spam protection
 * Donate link:       https://www.paypal.com/cgi-bin/webscr?cmd=_donations&business=TD4AMD2D8EMZW
 * Requires at least: 4.7
-* Tested up to:      7.1
+* Tested up to:      7.2
 * Requires PHP:      7.4
-* Stable tag:        3.0.0-beta.2
+* Stable tag:        3.0.0-rc.2
 * License:           GPLv2 or later
 * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -103,6 +103,15 @@ Generally yes. However, running Antispam Bee with truncated or shortened IP addr
 ### How can I submit undetected spam? ###
 If the antispam plugin has let some spam comments through, these comments can be reported for analysis. A [Google Form](http://goo.gl/forms/ITzVHXkLVL) was created for this purpose.
 
+### Can I use my own IPLocate API key for the country rule? ###
+Yes. The country rule looks the visitor's country up at IPLocate, which rate-limits requests that carry no API key. Define the constant `ANTISPAM_BEE_IPLOCATE_API_KEY` in your `wp-config.php` and set it to your key:
+
+> define( 'ANTISPAM_BEE_IPLOCATE_API_KEY', getenv( 'IPLOCATE_API_KEY' ) );
+
+Reading it from the environment like this keeps the key out of your code and out of version control. The value is passed to the `antispam_bee_iplocate_api_key` filter, so a filter can still override it.
+
+That filter was called `antispam_bee_country_spam_apikey` before 3.0.0. The old name still works, but it is deprecated and will be removed in 4.0.
+
 ### Antispam Bee with Varnish? ###
 If WordPress is operated with Apache + Varnish, the actual IP address of the visitors does not appear in WordPress. Accordingly, Antispam Bee lacks the basis it needs to function correctly. An adaptation in the Varnish configuration file /etc/varnish/default.vcl provides a remedy and forwards the original (not from Apache) IP address in the HTTP header X-Forwarded-For:
 
@@ -116,17 +125,24 @@ No, Antispam Bee is free forever, for both private and commercial projects. You 
 Complete documentation is available on [pluginkollektiv.org](https://antispambee.pluginkollektiv.org/documentation/).
 
 ### Can I log detected spam for Fail2Ban? ###
-Yes. Define the constant `ANTISPAM_BEE_LOG_FILE` in your `wp-config.php` with the path to a writable file. Antispam Bee then appends one line per detected spam item:
+Yes. Define the constant `ANTISPAM_BEE_SPAM_LOG` in your `wp-config.php`. Set it to the absolute path of a writable file to choose the name yourself, which is what a Fail2Ban jail needs, or to `true` to let Antispam Bee pick one. Antispam Bee then appends one line per detected spam item:
 
 > 2026-01-15T10:23:45+01:00 ip=192.0.2.42 type=comment post=474 reasons=asb-honeypot
 
 The fields are space-separated `key=value` pairs, and every value is free of spaces, so the line can be parsed without quoting. A field that does not apply to a reaction is written as `-`; a form submission, for example, has no post to refer to. `reasons` lists the slugs of the rules that caught the item, so a Fail2Ban jail can ban honeypot hits longer than other detections.
 
-Match the IP with `ip=<HOST>` rather than by position: that field is the one Fail2Ban needs, and it will keep its name and shape in future versions of the format. This filter bans every detected item and keeps working if the rest of the line changes:
+A ready-made filter and an example jail ship with the plugin, in the `fail2ban` directory:
+
+> cp wp-content/plugins/antispam-bee/fail2ban/filter.d/antispam-bee.conf /etc/fail2ban/filter.d/
+> cp wp-content/plugins/antispam-bee/fail2ban/jail.d/antispam-bee.local /etc/fail2ban/jail.d/
+
+Then set `logpath` in the jail to the file `ANTISPAM_BEE_SPAM_LOG` writes to and reload Fail2Ban. Check the result with `fail2ban-regex /path/to/your.log /etc/fail2ban/filter.d/antispam-bee.conf`, which reports how many lines matched.
+
+The shipped filter matches the IP by field name rather than by position, because that field is the one Fail2Ban needs and it keeps its name and shape in future versions of the format:
 
 `failregex = ^.*?\bip=<HOST>\b`
 
-The `?` matters. Without it the expression is greedy and binds to the *last* `ip=` on the line, so a field added by a plugin whose value happens to contain `ip=` would decide who gets banned.
+The `?` matters. Without it the expression is greedy and binds to the *last* `ip=` on the line, so a field added by a plugin whose value happens to contain `ip=` would decide who gets banned. Every release checks this expression against a freshly written log line, so a change to the format that would stop your jail matching cannot pass unnoticed — which is the reason to prefer the shipped filter over a hand-written one.
 
 Because the reasons are logged, a jail can also act on one detection only — banning honeypot hits, which no human ever triggers, for far longer than a content-based match:
 
@@ -138,6 +154,14 @@ To add a field of your own, use the `antispam_bee_spam_log_fields` filter: it re
 
 To replace the line wholesale — with CSV, JSON or anything else — use the `antispam_bee_spam_log_entry` filter, or return an empty string from it to skip an item.
 
+With `true`, the file is written to the directory in `ANTISPAM_BEE_SPAM_LOG_DIR`, or to `wp-content` when that is unset, under a name ending in a site-specific suffix — the log holds IP addresses, and `wp-content` is usually reachable from the web, so the name must not be guessable. The suffix does not change, so a Fail2Ban `logpath` keeps matching it.
+
+The older `ANTISPAM_BEE_LOG_FILE` still works, is read as a file path, and keeps writing the line it always has, unchanged by any of the above:
+
+> 2026-01-15 10:23:45 comment for post=474 from host=192.0.2.42 marked as spam
+
+It is not affected by the `antispam_bee_spam_log_fields`/`antispam_bee_spam_log_entry` filters, which only apply to `ANTISPAM_BEE_SPAM_LOG`. It will be removed in 4.0 — migrate to `ANTISPAM_BEE_SPAM_LOG` and update your Fail2Ban filter to the new format when you do.
+
 ### How can I report security bugs? ###
 You can report security bugs through the Patchstack Vulnerability Disclosure Program. The Patchstack team helps validate, triage and handle any security vulnerabilities. [Report a security vulnerability.](https://patchstack.com/database/vdp/445425e4-f5dd-4404-80a7-690999f5bcb3)
 
@@ -147,13 +171,29 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
     * Complete code rewrite and backend UI overhaul
     * Allows extending Antispam Bee with your own rules
     * Allows using Antispam Bee rules for other reactions than comments, for example, forms
-    * The spam log now uses a `key=value` format with an ISO 8601 timestamp, records the reasons an item was detected and supports reactions other than comments. Fail2Ban filters written for the previous format need to be updated to match `ip=<HOST>`
+    * The built-in patterns of the regular expression rule now have stable identifiers as array keys, so single patterns can be removed or modified via the `antispam_bee_patterns` filter
+    * A new `ANTISPAM_BEE_SPAM_LOG` constant replaces `ANTISPAM_BEE_LOG_FILE` and writes a `key=value` format with an ISO 8601 timestamp, records the reasons an item was detected and supports reactions other than comments. `ANTISPAM_BEE_LOG_FILE` still works and keeps writing the old format until 4.0. Fail2Ban filters written for the old format need to be updated to match `ip=<HOST>` once you switch
+    * The spam log and the debug log are configured the same way: `ANTISPAM_BEE_SPAM_LOG` and `ANTISPAM_BEE_DEBUG_LOG` take a file path, or `true` for a generated file name, and `ANTISPAM_BEE_SPAM_LOG_DIR` and `ANTISPAM_BEE_DEBUG_LOG_DIR` set the directory for a generated name. `ANTISPAM_BEE_LOG_FILE` and `ANTISPAM_BEE_DEBUG_MODE_ENABLED` are deprecated and show a notice in the admin
+    * The honeypot now also works with themes that render the comment field as a text input instead of a textarea
+    * Enhancement: The country, language and Gravatar rules cache the answers of the external services for a short time, so a burst of comments no longer sends one request per comment and rule
     * Fix: The language rule now also checks comments written in a script that does not delimit its words with spaces, for example Chinese, Japanese, Korean or Thai
     * Fix: The language rule no longer marks a comment as spam if the language could not be determined at all
     * Fix: IP addresses are now anonymized by masking the host portion of the address: a /24 for IPv4, the same network WordPress itself keeps, as in Antispam Bee 2.x, and a /48 for IPv6 instead of only its first two groups
-    * Fix: The country rule no longer asks the geolocation service about loopback, link-local and private addresses, which have no country anyway
+    * Fix: The country rule no longer asks the geolocation service about loopback, link-local and private addresses, which have no country anyway — a local installation and a site behind a reverse proxy without a `pre_comment_user_ip` filter stop sending requests altogether
     * Fix: The regular expression rule no longer raises a PHP warning when the author or the content of a comment is not valid UTF-8
+    * Fix: The country rule works again without an IPLocate API key — an empty `apikey` parameter made the geolocation service reject every lookup. A key set through the `antispam_bee_country_spam_apikey` filter is now sent as a request header, which also keeps it out of proxy and server logs
+    * Fix: The honeypot field names are stored once instead of being derived from the salts in `wp-config.php` on every request, so a comment form served from a page cache keeps working after those salts are rotated or the site is migrated. A site that configured its salts keeps the field names it already used in Antispam Bee 2.x
     * Enhancement: New `antispam_bee_country_spam_ip` filter to change which address the country rule looks up — mask it differently, send the original one for a more precise country, or return an empty string to skip the lookup
+    * Fix: The "Trust approved commenters" rule now matches the author name and the email address together, the way WordPress core does for its own "Comment author must have a previously approved comment" setting, instead of trusting every submission that carries a known email address. A commenter who has a user account is matched by that account
+    * Fix: Comments created through the REST API are now checked as well. The REST controller inserts a comment without firing `preprocess_comment`, so such a comment previously reached the database without any rule being applied. The spam reasons and the notification email are now hooked to `wp_insert_comment`, which every channel runs through
+    * Fix: The rules now compare a comment against the database in the same unslashed form WordPress stores it in. An author name or email address containing a quote or a backslash — `O'Brien`, for example — is matched correctly by the "Trust approved commenters" and local spam database rules instead of being missed
+    * Fix: The spam log no longer rejects a Windows absolute path (`C:\...`) for `ANTISPAM_BEE_LOG_FILE`, which silently disabled logging — and with it the documented Fail2Ban setup — on every Windows/IIS install
+    * Fix: The regular expression rule no longer flags every reaction as spam when a pattern added or modified through the `antispam_bee_patterns` filter is emptied out field by field rather than removed entirely
+    * Fix: A spam verdict now only applies to the comment that was checked. Any other comment created later in the same request is no longer marked as spam, and the spam reasons and the notification email are no longer attached to a comment inserted before it
+    * Fix: The regular expression rule now also matches a host or URL written with the lookalike characters a browser maps to ASCII before resolving it — the ideographic full stop in `bit。ly`, for example, or fullwidth letters — which previously slipped past every pattern
+    * Fix: The regular expression rule no longer flags ordinary words that only contain a spam keyword, such as "updating" or "Sussex" from a `mail.ru` or `yandex` address, or a short author name such as "Ed" at the end of "linked" when a URL follows
+    * Fix: A comment or an author name that is just "0" is no longer flagged as empty data
+    * Fix: Deleting old spam now measures the age of a comment in UTC. The database server's local time was compared with the comment's UTC date, so on a server not running in UTC, spam was deleted a few hours too early or too late
 
 ### 2.11.12 ###
   * Fix: Fatal error in the dashboard spam counter (Thanks @robertstaddon!)

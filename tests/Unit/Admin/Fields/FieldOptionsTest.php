@@ -27,6 +27,9 @@ class FieldOptionsTest extends TestCase {
 		self::assertSame( '', $options->get_placeholder() );
 		self::assertNull( $options->get_default() );
 		self::assertSame( [], $options->get_choices() );
+		self::assertSame( [], $options->get_disabled_keys() );
+		self::assertSame( [], $options->get_active_fields() );
+		self::assertFalse( $options->is_disabled() );
 		self::assertFalse( $options->is_multiple() );
 		self::assertSame( '', $options->get_valid_for() );
 		self::assertNull( $options->get_sanitize() );
@@ -61,6 +64,9 @@ class FieldOptionsTest extends TestCase {
 		self::assertSame( $options, $options->placeholder( 'Type here' ) );
 		self::assertSame( $options, $options->default_value( 'de' ) );
 		self::assertSame( $options, $options->choices( [ 'de' => 'German' ] ) );
+		self::assertSame( $options, $options->disabled_keys( [ 'de' => true ] ) );
+		self::assertSame( $options, $options->active_fields( [ 'de' => 'rule_test_active' ] ) );
+		self::assertSame( $options, $options->disabled( true ) );
 		self::assertSame( $options, $options->multiple( true ) );
 		self::assertSame( $options, $options->valid_for( 'comment' ) );
 
@@ -80,6 +86,9 @@ class FieldOptionsTest extends TestCase {
 		self::assertSame( 'Type here', $options->get_placeholder() );
 		self::assertSame( 'de', $options->get_default() );
 		self::assertSame( [ 'de' => 'German' ], $options->get_choices() );
+		self::assertSame( [ 'de' => true ], $options->get_disabled_keys() );
+		self::assertSame( [ 'de' => 'rule_test_active' ], $options->get_active_fields() );
+		self::assertTrue( $options->is_disabled() );
 		self::assertTrue( $options->is_multiple() );
 		self::assertSame( 'comment', $options->get_valid_for() );
 		self::assertSame( $sanitize, $options->get_sanitize() );

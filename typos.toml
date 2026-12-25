@@ -14,3 +14,9 @@ extend-ignore-re = [
     '(?s)\*\*Deutsch\*\*.*?(\n\n|\z)',
     '(?s)WICHTIG:.*?(\n\n|\z)',
 ]
+
+[files]
+# Vendored verbatim from WordPress core as test-only stubs for `WP_HTML_Tag_Processor`;
+# never shipped (not part of the plugin's own source), so typos here aren't worth
+# diverging from upstream to fix.
+extend-exclude = ["tests/_stubs/html-api/**"]

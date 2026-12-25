@@ -9,6 +9,7 @@ namespace AntispamBee\PostProcessors;
 
 use AntispamBee\Helpers\ContentTypeHelper;
 use AntispamBee\Helpers\SpamReasonTextHelper;
+use WP_Comment;
 use WP_Post;
 
 /**
@@ -24,6 +25,16 @@ class SendEmail extends ControllableBase {
 	protected static $slug = 'asb-send-email';
 
 	/**
+	 * The processed item the notification is built from.
+	 *
+	 * Carried between `process()` and `send_notification()`, because
+	 * `wp_insert_comment` hands the callback nothing but the comment ID.
+	 *
+	 * @var array<string, mixed>
+	 */
+	private static $item = [];
+
+	/**
 	 * Process an item.
 	 * Generate an email and send it.
 	 *
@@ -36,58 +47,83 @@ class SendEmail extends ControllableBase {
 			return $item;
 		}
 
-		add_action(
-			'comment_post',
-			function ( $id ) use ( $item ) {
-				$comment = get_comment( $id, ARRAY_A );
+		// The notification is built from the stored comment, so the item has to become one.
+		if ( ! isset( $item['comment_post_ID'] ) ) {
+			$item['asb_post_processors_failed'][] = self::get_slug();
 
-				if ( empty( $comment ) ) {
-					return;
-				}
+			return $item;
+		}
 
-				$post = get_post( $comment['comment_post_ID'] );
-				if ( ! $post ) {
-					return;
-				}
+		self::$item = $item;
 
-				$subject = self::get_subject();
-
-				// Body.
-				$body = self::get_body( $post, $comment, $item );
-
-				wp_mail(
-				/**
-				 * Filters the recipients of the spam notification email.
-				 *
-				 * By default the notification is sent to the site’s admin email
-				 * address. Use this filter to send it to additional or different
-				 * recipients.
-				 *
-				 * @since 2.8.0
-				 *
-				 * @param array $recipients The list of recipient email addresses.
-				 */
-					apply_filters(
-						'antispam_bee_notification_recipients',
-						[ get_bloginfo( 'admin_email' ) ]
-					),
-					/**
-					 * Filters the subject of the spam notification email.
-					 *
-					 * @since 2.5.7
-					 *
-					 * @param string $subject The email subject line.
-					 */
-					apply_filters(
-						'antispam_bee_notification_subject',
-						$subject
-					),
-					$body
-				);
-			}
-		);
+		add_action( 'wp_insert_comment', [ self::class, 'send_notification' ], 10, 2 );
 
 		return $item;
+	}
+
+	/**
+	 * Send the spam notification for a comment that was just saved.
+	 *
+	 * The comment the notification is about is always inserted as spam, so any
+	 * other comment inserted before it in the same request is skipped.
+	 *
+	 * @param int        $id      ID of the comment that was just saved.
+	 * @param WP_Comment $comment The comment that was just saved.
+	 *
+	 * @return void
+	 */
+	public static function send_notification( $id, $comment ) {
+		if ( 'spam' !== $comment->comment_approved ) {
+			return;
+		}
+
+		remove_action( 'wp_insert_comment', [ self::class, 'send_notification' ], 10 );
+
+		$comment = get_comment( $id, ARRAY_A );
+
+		if ( empty( $comment ) ) {
+			return;
+		}
+
+		$post = get_post( $comment['comment_post_ID'] );
+		if ( ! $post ) {
+			return;
+		}
+
+		$subject = self::get_subject();
+
+		// Body.
+		$body = self::get_body( $post, $comment, self::$item );
+
+		wp_mail(
+		/**
+		 * Filters the recipients of the spam notification email.
+		 *
+		 * By default the notification is sent to the site’s admin email
+		 * address. Use this filter to send it to additional or different
+		 * recipients.
+		 *
+		 * @since 2.8.0
+		 *
+		 * @param array $recipients The list of recipient email addresses.
+		 */
+			apply_filters(
+				'antispam_bee_notification_recipients',
+				[ get_bloginfo( 'admin_email' ) ]
+			),
+			/**
+			 * Filters the subject of the spam notification email.
+			 *
+			 * @since 2.5.7
+			 *
+			 * @param string $subject The email subject line.
+			 */
+			apply_filters(
+				'antispam_bee_notification_subject',
+				$subject
+			),
+			$body
+		);
 	}
 
 	/**

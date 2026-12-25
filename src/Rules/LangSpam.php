@@ -10,6 +10,7 @@ namespace AntispamBee\Rules;
 use AntispamBee\Admin\Fields\FieldBuilder;
 use AntispamBee\Admin\Fields\FieldOptions;
 use AntispamBee\Helpers\LangHelper;
+use AntispamBee\Helpers\LookupCache;
 use AntispamBee\Helpers\Sanitize;
 use AntispamBee\Helpers\Settings;
 use AntispamBee\Helpers\TextHelper;
@@ -56,12 +57,24 @@ class LangSpam extends ControllableBase implements SpamReason {
 		 *
 		 * @since 2.8.2
 		 *
-		 * @param null   $detected_language The detected language.
-		 * @param string $comment_text      The text, to detect the language.
+		 * @param string|null $detected_language The detected language code, or null to run the built-in detection.
+		 * @param string      $comment_text      The text, to detect the language.
 		 */
 		$detected_language = apply_filters( 'antispam_bee_detected_lang', null, $comment_text );
 		if ( null !== $detected_language ) {
-			return (int) ! in_array( $detected_language, $allowed_languages, true );
+			/*
+			 * Normalize exactly like the API path below: a callback on this filter can
+			 * return any code the detection service itself could have, including "und"
+			 * for "could not determine" (no reason to assume spam) and a macrolanguage
+			 * member code that LangHelper::map() resolves to the ISO 639-1 code the
+			 * allowed-languages setting is expressed in. A non-string return is treated
+			 * as "no result", the same as the API path falling through on a bad response.
+			 */
+			if ( ! is_string( $detected_language ) || '' === $detected_language || 'und' === $detected_language ) {
+				return 0;
+			}
+
+			return (int) ! in_array( LangHelper::map( $detected_language ), $allowed_languages, true );
 		}
 
 		if ( ! self::has_enough_text_for_detection( $comment_text ) ) {
@@ -82,23 +95,34 @@ class LangSpam extends ControllableBase implements SpamReason {
 		 */
 		$api_url = apply_filters( 'antispam_bee_lang_api_url', 'https://api.pluginkollektiv.org/language/v1/' );
 
-		$response = wp_safe_remote_post(
-			$api_url,
-			[ 'body' => (string) wp_json_encode( [ 'body' => $comment_text ] ) ]
+		$detected_language = LookupCache::remember(
+			'lang',
+			$comment_text,
+			static function () use ( $api_url, $comment_text ) {
+				$response = wp_safe_remote_post(
+					$api_url,
+					[ 'body' => (string) wp_json_encode( [ 'body' => $comment_text ] ) ]
+				);
+
+				if ( self::response_failed( $response ) ) {
+					return LookupCache::service_failed();
+				}
+
+				$body = wp_remote_retrieve_body( $response );
+				if ( ! $body ) {
+					return null;
+				}
+
+				$decoded = json_decode( $body );
+				if ( ! $decoded || ! isset( $decoded->code ) || ! is_string( $decoded->code ) ) {
+					return null;
+				}
+
+				return $decoded->code;
+			}
 		);
 
-		if ( is_wp_error( $response )
-			|| wp_remote_retrieve_response_code( $response ) !== 200 ) {
-			return 0;
-		}
-
-		$detected_language = wp_remote_retrieve_body( $response );
-		if ( ! $detected_language ) {
-			return 0;
-		}
-
-		$detected_language = json_decode( $detected_language );
-		if ( ! $detected_language || ! isset( $detected_language->code ) || ! is_string( $detected_language->code ) ) {
+		if ( null === $detected_language ) {
 			return 0;
 		}
 
@@ -106,11 +130,11 @@ class LangSpam extends ControllableBase implements SpamReason {
 		 * The service returns the ISO 639-3 code "und" (undetermined) if it could not
 		 * identify the language. A language we do not know is no reason to assume spam.
 		 */
-		if ( '' === $detected_language->code || 'und' === $detected_language->code ) {
+		if ( '' === $detected_language || 'und' === $detected_language ) {
 			return 0;
 		}
 
-		return (int) ! in_array( LangHelper::map( $detected_language->code ), $allowed_languages, true );
+		return (int) ! in_array( LangHelper::map( $detected_language ), $allowed_languages, true );
 	}
 
 	/**
@@ -228,11 +252,26 @@ class LangSpam extends ControllableBase implements SpamReason {
 		/**
 		 * Filter the possible languages for the language spam test.
 		 *
-		 * @since 2.7.1
+		 * @since      2.7.1
+		 * @deprecated 3.0.0 Use `antispam_bee_allowed_languages` instead.
 		 *
-		 * @param (array) $languages The languages.
+		 * @param array<string, string> $languages The languages.
 		 */
-		$languages = (array) apply_filters( 'antispam_bee_get_allowed_translate_languages', $languages );
+		$languages = apply_filters_deprecated(
+			'antispam_bee_get_allowed_translate_languages',
+			[ $languages ],
+			'3.0.0',
+			'antispam_bee_allowed_languages'
+		);
+
+		/**
+		 * Filter the possible languages for the language spam test.
+		 *
+		 * @since 3.0.0
+		 *
+		 * @param array<string, string> $languages The languages.
+		 */
+		$languages = (array) apply_filters( 'antispam_bee_allowed_languages', $languages );
 
 		return [
 			FieldBuilder::checkbox_group()

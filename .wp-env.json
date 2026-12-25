@@ -1,24 +1,14 @@
 {
-	"core": "WordPress/WordPress#7.0",
-	"phpVersion": "8.2",
+	"core": "WordPress/WordPress#7.2",
+	"phpVersion": "8.4",
 	"plugins": [
 		"."
 	],
+	"testsEnvironment": false,
 	"config": {
 		"WP_DEBUG": true,
 		"WP_DEBUG_LOG": true,
 		"WP_DEBUG_DISPLAY": true,
 		"WP_ENVIRONMENT_TYPE": "production"
-	},
-	"lifecycleScripts": {
-		"afterStart": "node tests/e2e/language-api/start.js",
-		"afterDestroy": "node tests/e2e/language-api/stop.js"
-	},
-	"env": {
-		"tests": {
-			"mappings": {
-				"wp-content/mu-plugins": "./tests/e2e/env/mu-plugins"
-			}
-		}
 	}
 }

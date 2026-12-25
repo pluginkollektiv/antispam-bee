@@ -26,9 +26,10 @@ class Checkbox extends Field implements RenderElement {
 		) : '';
 
 		printf(
-			'<input type="checkbox" id="%1$s" name="%1$s" %2$s />%3$s',
+			'<input type="checkbox" id="%1$s" name="%1$s" %2$s %3$s />%4$s',
 			esc_attr( $this->get_name() ),
 			checked( 'on', $this->get_value(), false ),
+			disabled( true, $this->is_disabled(), false ),
 			$label
 		);
 		$this->maybe_show_description();

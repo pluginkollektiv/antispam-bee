@@ -92,6 +92,14 @@ class SettingsPage {
 			PLUGIN_VERSION,
 			true
 		);
+
+		wp_enqueue_script(
+			'antispam-bee-admin-reasons',
+			plugin_dir_url( MAIN_PLUGIN_FILE ) . 'assets/js/admin-reasons.js',
+			[],
+			PLUGIN_VERSION,
+			true
+		);
 	}
 
 	/**
@@ -134,6 +142,11 @@ class SettingsPage {
 			);
 		}
 		$this->tabs = $tabs;
+
+		// A stale or edited `tab` parameter would otherwise leave every panel hidden.
+		if ( ! isset( $this->tabs[ $this->active_tab ] ) ) {
+			$this->active_tab = 'general';
+		}
 
 		$this->populate_tabs();
 
@@ -249,7 +262,7 @@ class SettingsPage {
 						<div class="ab-action-row">
 							<?php submit_button(); ?>
 
-							<?php if ( 'general' === $this->active_tab ) : ?>
+							<?php if ( 'general' === $tab->get_slug() ) : ?>
 								<nav class="ab-help-links" aria-label="<?php echo esc_attr__( 'Plugin resources', 'antispam-bee' ); ?>">
 									<ul>
 										<li>
@@ -277,11 +290,15 @@ class SettingsPage {
 	/**
 	 * Add a Settings link to the plugin action links.
 	 *
-	 * @param array<int|string, string> $links Existing action links.
+	 * @param mixed $links Existing action links.
 	 *
 	 * @return array<int|string, string> Modified action links.
 	 */
-	public function add_action_links( array $links ): array {
+	public function add_action_links( $links ): array {
+		if ( ! is_array( $links ) ) {
+			$links = [];
+		}
+
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return $links;
 		}
@@ -297,12 +314,16 @@ class SettingsPage {
 	/**
 	 * Add Donate and Support links to the plugin row meta.
 	 *
-	 * @param array<int|string, string> $links Existing row meta links.
-	 * @param string                    $file  Plugin basename of the current row.
+	 * @param mixed  $links Existing row meta links.
+	 * @param string $file  Plugin basename of the current row.
 	 *
 	 * @return array<int|string, string> Modified row meta links.
 	 */
-	public function add_row_meta( array $links, string $file ): array {
+	public function add_row_meta( $links, string $file ): array {
+		if ( ! is_array( $links ) ) {
+			$links = [];
+		}
+
 		if ( plugin_basename( MAIN_PLUGIN_FILE ) !== $file ) {
 			return $links;
 		}

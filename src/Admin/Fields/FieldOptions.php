@@ -74,6 +74,27 @@ class FieldOptions {
 	private $choices;
 
 	/**
+	 * Choices of a checkbox group that are shown disabled, as array keys.
+	 *
+	 * @var array<array-key, bool>
+	 */
+	private $disabled_keys;
+
+	/**
+	 * Option names of the rule checkboxes that enable a choice, by choice key.
+	 *
+	 * @var array<array-key, string>
+	 */
+	private $active_fields;
+
+	/**
+	 * Whether the field is shown disabled.
+	 *
+	 * @var bool
+	 */
+	private $disabled;
+
+	/**
 	 * Whether a select allows multiple values.
 	 *
 	 * @var bool
@@ -135,22 +156,25 @@ class FieldOptions {
 	 * @param string $type Field type string.
 	 */
 	public function __construct( string $type ) {
-		$this->type        = FieldType::from( $type );
-		$this->option_name = '';
-		$this->label       = '';
-		$this->label_kses  = [];
-		$this->description = '';
-		$this->placeholder = '';
-		$this->default     = null;
-		$this->choices     = [];
-		$this->multiple    = false;
-		$this->valid_for   = '';
-		$this->sanitize    = null;
-		$this->persist     = null;
-		$this->load        = null;
-		$this->input       = null;
-		$this->input_type  = '';
-		$this->input_size  = '';
+		$this->type          = FieldType::from( $type );
+		$this->option_name   = '';
+		$this->label         = '';
+		$this->label_kses    = [];
+		$this->description   = '';
+		$this->placeholder   = '';
+		$this->default       = null;
+		$this->choices       = [];
+		$this->disabled_keys = [];
+		$this->active_fields = [];
+		$this->disabled      = false;
+		$this->multiple      = false;
+		$this->valid_for     = '';
+		$this->sanitize      = null;
+		$this->persist       = null;
+		$this->load          = null;
+		$this->input         = null;
+		$this->input_type    = '';
+		$this->input_size    = '';
 	}
 
 	/**
@@ -314,6 +338,72 @@ class FieldOptions {
 	 */
 	public function get_choices(): array {
 		return $this->choices;
+	}
+
+	/**
+	 * Set the choices of a checkbox group that are shown disabled.
+	 *
+	 * @param array<array-key, bool> $disabled_keys Disabled choices, as array keys.
+	 *
+	 * @return self
+	 */
+	public function disabled_keys( array $disabled_keys ): self {
+		$this->disabled_keys = $disabled_keys;
+
+		return $this;
+	}
+
+	/**
+	 * Get the choices of a checkbox group that are shown disabled.
+	 *
+	 * @return array<array-key, bool> Disabled choices, as array keys.
+	 */
+	public function get_disabled_keys(): array {
+		return $this->disabled_keys;
+	}
+
+	/**
+	 * Set the option names of the rule checkboxes that enable a choice.
+	 *
+	 * @param array<array-key, string> $active_fields Option names, by choice key.
+	 *
+	 * @return self
+	 */
+	public function active_fields( array $active_fields ): self {
+		$this->active_fields = $active_fields;
+
+		return $this;
+	}
+
+	/**
+	 * Get the option names of the rule checkboxes that enable a choice.
+	 *
+	 * @return array<array-key, string> Option names, by choice key.
+	 */
+	public function get_active_fields(): array {
+		return $this->active_fields;
+	}
+
+	/**
+	 * Set whether the field is shown disabled.
+	 *
+	 * @param bool $disabled Whether the field is shown disabled.
+	 *
+	 * @return self
+	 */
+	public function disabled( bool $disabled ): self {
+		$this->disabled = $disabled;
+
+		return $this;
+	}
+
+	/**
+	 * Get whether the field is shown disabled.
+	 *
+	 * @return bool Whether the field is shown disabled.
+	 */
+	public function is_disabled(): bool {
+		return $this->disabled;
 	}
 
 	/**

@@ -52,11 +52,15 @@ class CommentsColumns {
 	/**
 	 * Register plugin columns on the comments screen.
 	 *
-	 * @param array<string, string> $columns An array with existing columns.
+	 * @param mixed $columns An array with existing columns.
 	 *
 	 * @return  array<string, string> An array with extended columns.
 	 */
-	public static function register_plugin_columns( array $columns ): array {
+	public static function register_plugin_columns( $columns ): array {
+		if ( ! is_array( $columns ) ) {
+			$columns = [];
+		}
+
 		return array_merge(
 			$columns,
 			[
@@ -94,11 +98,15 @@ class CommentsColumns {
 	/**
 	 * Register plugin sortable columns on comments screen.
 	 *
-	 * @param array<string, string> $columns Registered columns.
+	 * @param mixed $columns Registered columns.
 	 *
 	 * @return  array<string, string> Columns with AB field.
 	 */
-	public static function register_sortable_columns( array $columns ): array {
+	public static function register_sortable_columns( $columns ): array {
+		if ( ! is_array( $columns ) ) {
+			$columns = [];
+		}
+
 		$columns['antispam_bee_reason'] = 'antispam_bee_reason';
 
 		return $columns;
@@ -139,7 +147,7 @@ class CommentsColumns {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$spam_reason = isset( $_GET['comment_spam_reason'] ) ? sanitize_text_field( wp_unslash( $_GET['comment_spam_reason'] ) ) : '';
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$tmp = $wpdb->get_results( "SELECT meta_value FROM {$wpdb->prefix}commentmeta WHERE meta_key = 'antispam_bee_reason' GROUP BY meta_value", ARRAY_A );
+			$tmp = $wpdb->get_results( "SELECT meta_value FROM {$wpdb->commentmeta} WHERE meta_key = 'antispam_bee_reason' GROUP BY meta_value", ARRAY_A );
 
 			$reasons = [];
 			foreach ( $tmp as $t ) {
@@ -161,7 +169,8 @@ class CommentsColumns {
 					'<option value="%1$s" %2$s>%3$s</option>',
 					esc_attr( $reason ),
 					selected( $spam_reason, $reason, false ),
-					esc_html( SpamReasonTextHelper::get_texts_by_slugs( [ $reason ] )[0] )
+					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- reason texts pre-sanitized.
+					SpamReasonTextHelper::get_texts_by_slugs( [ $reason ] )[0]
 				);
 			}
 			?>
@@ -182,7 +191,15 @@ class CommentsColumns {
 		}
 
 		$reasons_mapping = PluginUpdate::$spam_reasons_mapping;
-		if ( ! in_array( $spam_reason, $reasons_mapping, true ) && ! isset( $reasons_mapping[ $spam_reason ] ) ) {
+
+		// A legacy slug, from an old bookmark for example, filters by its current slug.
+		if ( isset( $reasons_mapping[ $spam_reason ] ) ) {
+			$spam_reason = $reasons_mapping[ $spam_reason ];
+		}
+
+		$legacy_reason = array_search( $spam_reason, $reasons_mapping, true );
+
+		if ( false === $legacy_reason ) {
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 			$query->query_vars['meta_key'] = 'antispam_bee_reason';
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
@@ -203,7 +220,7 @@ class CommentsColumns {
 			],
 			[
 				'key'     => 'antispam_bee_reason',
-				'value'   => array_flip( array_filter( $reasons_mapping ) )[ $spam_reason ],
+				'value'   => $legacy_reason,
 				'compare' => 'LIKE',
 			],
 		];

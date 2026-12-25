@@ -43,32 +43,6 @@ class Settings {
 	];
 
 	/**
-	 * Initialize.
-	 *
-	 * @return void
-	 */
-	public static function init(): void {
-		add_action(
-			'update_option_' . self::OPTION_NAME,
-			[ __CLASS__, 'update_cache' ],
-			1,
-			2
-		);
-	}
-
-	/**
-	 * Update the cache.
-	 *
-	 * @param mixed $old_value The old option value.
-	 * @param mixed $value     The new option value.
-	 *
-	 * @return void
-	 */
-	public static function update_cache( $old_value, $value ): void {
-		wp_cache_set( self::OPTION_NAME, $value );
-	}
-
-	/**
 	 * Get a single option field.
 	 *
 	 * @param string $option_name   Option name.
@@ -95,13 +69,73 @@ class Settings {
 	 */
 	public static function get_options(): array {
 		PluginUpdate::maybe_run_plugin_updated_logic();
-		$options = wp_cache_get( self::OPTION_NAME );
-		if ( $options ) {
-			return $options;
+
+		$defaults = self::get_defaults();
+
+		/*
+		 * Read straight through `get_option()`. The option is autoloaded, so core
+		 * already keeps it in the `alloptions` cache; a second copy here bought
+		 * nothing and had to be invalidated on every path that writes or deletes
+		 * the option — including uninstall, where `register_uninstall_hook()` runs
+		 * after `plugins_loaded`, so the hooks were never registered and the stale
+		 * copy resurrected settings that had just been deleted.
+		 */
+		$options = get_option( self::OPTION_NAME, $defaults );
+
+		/*
+		 * `get_option()` only substitutes the default when the row is missing, so a
+		 * row holding a scalar — an empty string written by a migration that went
+		 * wrong, for one — comes back as-is and would break the `: array` return
+		 * type, fataling every request that reads a setting.
+		 */
+		if ( ! is_array( $options ) ) {
+			$options = $defaults;
 		}
 
-		$options = get_option( self::OPTION_NAME, self::$defaults );
-		wp_cache_set( self::OPTION_NAME, $options );
+		return self::add_missing_defaults( $options, $defaults );
+	}
+
+	/**
+	 * Get the default options.
+	 *
+	 * @return array<string, array<string, mixed>> The default options, keyed by reaction type.
+	 */
+	public static function get_defaults(): array {
+		/**
+		 * Filters the default options, keyed by reaction type.
+		 *
+		 * Plugins that register a custom reaction type can use this filter to
+		 * declare which rules and post-processors should be active for it out of
+		 * the box. Without defaults, every controllable rule starts inactive for
+		 * a custom reaction type, so nothing is checked until an administrator
+		 * enables rules on its settings tab.
+		 *
+		 * Defaults only apply to reaction types that are absent from the stored
+		 * options. As soon as a reaction type has been saved, the stored state
+		 * wins — otherwise a rule an administrator deliberately disabled would be
+		 * re-enabled on the next request.
+		 *
+		 * @since 3.0.0
+		 *
+		 * @param array $defaults The default options, keyed by reaction type.
+		 */
+		return (array) apply_filters( 'antispam_bee_default_options', self::$defaults );
+	}
+
+	/**
+	 * Fill in the defaults of reaction types that are absent from the stored options.
+	 *
+	 * @param array<string, mixed>                $options  The stored options.
+	 * @param array<string, array<string, mixed>> $defaults The default options.
+	 *
+	 * @return array<string, mixed> The options, with missing reaction types defaulted.
+	 */
+	private static function add_missing_defaults( array $options, array $defaults ): array {
+		foreach ( $defaults as $reaction_type => $default_options ) {
+			if ( ! isset( $options[ $reaction_type ] ) && is_array( $default_options ) ) {
+				$options[ $reaction_type ] = $default_options;
+			}
+		}
 
 		return $options;
 	}
@@ -220,9 +254,13 @@ class Settings {
 				break;
 			}
 
-			if ( isset( $tmp[ $value ] ) ) {
-				$tmp = &$tmp[ $value ];
+			// Stop rather than descend into a scalar: taking a reference into one
+			// is an uncatchable fatal, and there is nothing further down to remove.
+			if ( ! isset( $tmp[ $value ] ) || ! is_array( $tmp[ $value ] ) ) {
+				return;
 			}
+
+			$tmp = &$tmp[ $value ];
 		}
 	}
 
@@ -253,8 +291,13 @@ class Settings {
 				break;
 			}
 
-			if ( ! isset( $tmp[ $value ] ) ) {
-				$tmp[ $value ] = null;
+			/*
+			 * Replace anything that is not an array before descending. The walker
+			 * takes a reference into each segment, and doing that to a scalar is an
+			 * uncatchable fatal during the settings save.
+			 */
+			if ( ! isset( $tmp[ $value ] ) || ! is_array( $tmp[ $value ] ) ) {
+				$tmp[ $value ] = [];
 			}
 
 			$tmp = &$tmp[ $value ];

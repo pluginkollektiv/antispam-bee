@@ -10,6 +10,7 @@ namespace AntispamBee\Rules;
 use AntispamBee\Admin\Fields\FieldBuilder;
 use AntispamBee\Admin\Fields\FieldOptions;
 use AntispamBee\Helpers\IpHelper;
+use AntispamBee\Helpers\LookupCache;
 use AntispamBee\Helpers\Sanitize;
 use AntispamBee\Helpers\Settings;
 use AntispamBee\Interfaces\SpamReason;
@@ -109,14 +110,7 @@ class CountrySpam extends ControllableBase implements SpamReason {
 			return 0;
 		}
 
-		/**
-		 * Filters the IPLocate API key. With this filter, you can add your own IPLocate API key.
-		 *
-		 * @since 2.10.0
-		 *
-		 * @param string $apikey The current IPLocate API key. Default is empty string.
-		 */
-		$apikey = trim( (string) apply_filters( 'antispam_bee_country_spam_apikey', '' ) );
+		$apikey = trim( self::get_api_key() );
 
 		/*
 		 * The service answers anonymous lookups within its free tier, but rejects
@@ -126,41 +120,45 @@ class CountrySpam extends ControllableBase implements SpamReason {
 		 */
 		$args = '' === $apikey ? [] : [ 'headers' => [ 'X-Api-Key' => $apikey ] ];
 
-		$response = wp_safe_remote_get(
-			esc_url_raw(
-				sprintf(
-					'https://www.iplocate.io/api/lookup/%s',
-					$lookup_ip
-				),
-				[ 'https' ]
-			),
-			$args
+		$country = LookupCache::remember(
+			'country',
+			$lookup_ip,
+			static function () use ( $lookup_ip, $args ) {
+				$response = wp_safe_remote_get(
+					esc_url_raw(
+						sprintf(
+							'https://www.iplocate.io/api/lookup/%s',
+							$lookup_ip
+						),
+						[ 'https' ]
+					),
+					$args
+				);
+
+				if ( self::response_failed( $response ) ) {
+					return LookupCache::service_failed();
+				}
+
+				$json = json_decode( wp_remote_retrieve_body( $response ), true );
+
+				/*
+				 * `json_decode( …, true )` turns a JSON object or list into a PHP
+				 * array, so a body like `{"country_code":["DE"]}` passes an
+				 * emptiness check and would reach `strtoupper()` as an array — an
+				 * uncaught TypeError inside `preprocess_comment`, which aborts the
+				 * comment submission itself.
+				 */
+				if ( ! is_array( $json ) || empty( $json['country_code'] ) || ! is_string( $json['country_code'] ) ) {
+					return null;
+				}
+
+				$country = strtoupper( $json['country_code'] );
+
+				return 2 === strlen( $country ) ? $country : null;
+			}
 		);
 
-		if ( is_wp_error( $response ) ) {
-			return 0;
-		}
-
-		if ( wp_remote_retrieve_response_code( $response ) !== 200 ) {
-			return 0;
-		}
-
-		$body = wp_remote_retrieve_body( $response );
-
-		$json = json_decode( $body, true );
-
-		// Check if response is valid json.
-		if ( ! is_array( $json ) ) {
-			return 0;
-		}
-
-		if ( empty( $json['country_code'] ) ) {
-			return 0;
-		}
-
-		$country = strtoupper( $json['country_code'] );
-
-		if ( strlen( $country ) !== 2 ) {
+		if ( null === $country ) {
 			return 0;
 		}
 
@@ -297,11 +295,60 @@ class CountrySpam extends ControllableBase implements SpamReason {
 			return '';
 		}
 
-		$value  = strtoupper( $value );
-		$values = explode( ',', $value );
+		/*
+		 * Split on the same separators `verify()` parses with. The field is a
+		 * textarea, and Antispam Bee 2.x accepted spaces and semicolons as well, so
+		 * a list entered one code per line is entirely ordinary. Splitting on the
+		 * comma alone turned such a list into a single over-long token, which
+		 * `Sanitize::iso_codes()` then discarded — the option was saved empty and
+		 * country filtering silently stopped doing anything.
+		 */
+		$values = preg_split( '/[\s,;]+/', strtoupper( $value ), -1, PREG_SPLIT_NO_EMPTY ) ?: [];
 		$values = Sanitize::iso_codes( $values );
 
 		return implode( ',', $values );
+	}
+
+	/**
+	 * Get the IPLocate API key.
+	 *
+	 * The `ANTISPAM_BEE_IPLOCATE_API_KEY` constant provides the key, so it can be
+	 * deployed with the environment instead of with code. It is passed as the default
+	 * to the filter, which keeps the last word. Without either, the lookup is made
+	 * against IPLocate's free rate limit.
+	 *
+	 * @since 3.0.0
+	 *
+	 * @return string The API key, or an empty string when none is configured.
+	 */
+	private static function get_api_key(): string {
+		$apikey = defined( 'ANTISPAM_BEE_IPLOCATE_API_KEY' ) ? (string) ANTISPAM_BEE_IPLOCATE_API_KEY : '';
+
+		/**
+		 * Filters the IPLocate API key.
+		 *
+		 * @since      2.10.0
+		 * @deprecated 3.0.0 Use `antispam_bee_iplocate_api_key` instead.
+		 *
+		 * @param string $apikey The current IPLocate API key.
+		 */
+		$apikey = apply_filters_deprecated(
+			'antispam_bee_country_spam_apikey',
+			[ $apikey ],
+			'3.0.0',
+			'antispam_bee_iplocate_api_key'
+		);
+
+		/**
+		 * Filters the IPLocate API key. With this filter, you can add your own IPLocate API key.
+		 *
+		 * @since 3.0.0
+		 *
+		 * @param string $apikey The current IPLocate API key. Defaults to the
+		 *                       `ANTISPAM_BEE_IPLOCATE_API_KEY` constant when it is
+		 *                       defined, an empty string otherwise.
+		 */
+		return (string) apply_filters( 'antispam_bee_iplocate_api_key', $apikey );
 	}
 
 	/**

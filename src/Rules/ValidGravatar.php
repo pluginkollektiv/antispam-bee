@@ -8,6 +8,7 @@
 namespace AntispamBee\Rules;
 
 use AntispamBee\Helpers\ContentTypeHelper;
+use AntispamBee\Helpers\LookupCache;
 
 /**
  * Rule that is responsible for checking if the commenter has a valid gravatar.
@@ -40,27 +41,52 @@ class ValidGravatar extends ControllableBase {
 	 * @return int Numeric result.
 	 */
 	public static function verify( array $item ): int {
-		$email = $item['email'] ?? '';
+		/*
+		 * The payload carries the reaction as `preprocess_comment` receives it,
+		 * which core has already slashed. Gravatar hashes the address as the
+		 * visitor typed it, so an address containing an apostrophe would otherwise
+		 * be hashed as `o\'brien@…` and never match. `Rules\DbSpam` unslashes the
+		 * same field for the same reason.
+		 */
+		$email = wp_unslash( $item['email'] ?? '' );
 		if ( empty( $email ) ) {
 			return 0;
 		}
 
-		$response = wp_safe_remote_get(
-			sprintf(
-				'https://www.gravatar.com/avatar/%s?d=404',
-				md5( strtolower( trim( $email ) ) )
-			)
-		);
-
-		if ( is_wp_error( $response ) ) {
+		/*
+		 * v2 gated this lookup on the site's avatar setting, and the v3 rewrite
+		 * dropped the guard while porting the body verbatim. Without it a site that
+		 * has avatars switched off still sends a hash of every commenter's address
+		 * to a third party, which is not something disabling avatars should leave
+		 * running.
+		 */
+		if ( 1 !== (int) get_option( 'show_avatars', 0 ) ) {
 			return 0;
 		}
 
-		if ( wp_remote_retrieve_response_code( $response ) === 200 ) {
-			return -1;
-		}
+		$hash = md5( strtolower( trim( $email ) ) );
 
-		return 0;
+		$has_gravatar = LookupCache::remember(
+			'gravatar',
+			$hash,
+			static function () use ( $hash ) {
+				$response = wp_safe_remote_get(
+					sprintf(
+						'https://www.gravatar.com/avatar/%s?d=404',
+						$hash
+					)
+				);
+
+				if ( is_wp_error( $response ) ) {
+					return LookupCache::service_failed();
+				}
+
+				// Stored as a string, so that "no gravatar" is cached as well.
+				return wp_remote_retrieve_response_code( $response ) === 200 ? 'yes' : 'no';
+			}
+		);
+
+		return 'yes' === $has_gravatar ? -1 : 0;
 	}
 
 	/**

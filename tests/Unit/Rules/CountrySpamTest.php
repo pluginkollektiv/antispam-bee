@@ -3,6 +3,7 @@
 namespace AntispamBee\Tests\Unit\Rules;
 
 use AntispamBee\Rules\CountrySpam;
+use ReflectionMethod;
 use function Brain\Monkey\Filters\expectApplied;
 use function Brain\Monkey\Functions\expect;
 use function Brain\Monkey\Functions\when;
@@ -256,7 +257,7 @@ class CountrySpamTest extends AbstractRuleTestCase {
 	}
 
 	public function test_verify_sends_a_configured_api_key_as_a_header(): void {
-		expectApplied( 'antispam_bee_country_spam_apikey' )->once()->andReturn( ' secret-key ' );
+		expectApplied( 'antispam_bee_iplocate_api_key' )->once()->andReturn( ' secret-key ' );
 
 		$this->expect_request( '{"country_code":"DE"}' );
 
@@ -272,6 +273,46 @@ class CountrySpamTest extends AbstractRuleTestCase {
 			$this->request_args,
 			'The key should be sent as a header, trimmed'
 		);
+	}
+
+	public function test_api_key_defaults_to_empty_string() {
+		expectApplied( 'antispam_bee_iplocate_api_key' )
+			->once()
+			->with( '' )
+			->andReturnFirstArg();
+
+		self::assertSame( '', self::get_api_key(), 'Without a key configured the result should be an empty string' );
+	}
+
+	public function test_api_key_comes_from_the_filter() {
+		expectApplied( 'antispam_bee_iplocate_api_key' )
+			->once()
+			->andReturn( 'from-filter' );
+
+		self::assertSame( 'from-filter', self::get_api_key(), 'The filtered key should be used' );
+	}
+
+	/**
+	 * A site still using the old hook keeps working, and its value is handed on to
+	 * the new one.
+	 *
+	 * Core only runs the deprecated hook, and only emits the notice, when something
+	 * is actually hooked to it. That guard lives in `apply_filters_deprecated()`
+	 * itself, which Brain Monkey models as a plain `apply_filters()`, so it is core's
+	 * contract rather than something asserted here.
+	 */
+	public function test_deprecated_filter_still_applies() {
+		expectApplied( 'antispam_bee_country_spam_apikey' )
+			->once()
+			->with( '' )
+			->andReturn( 'from-deprecated' );
+
+		expectApplied( 'antispam_bee_iplocate_api_key' )
+			->once()
+			->with( 'from-deprecated' )
+			->andReturnFirstArg();
+
+		self::assertSame( 'from-deprecated', self::get_api_key(), 'The deprecated filter should still be honoured' );
 	}
 
 	/**
@@ -353,6 +394,29 @@ class CountrySpamTest extends AbstractRuleTestCase {
 	}
 
 	/**
+	 * `json_decode( …, true )` turns a JSON object or list into a PHP array, so a
+	 * body like `{"country_code":["DE"]}` passes an emptiness check and used to
+	 * reach `strtoupper()` as an array — an uncaught TypeError inside
+	 * `preprocess_comment`, which aborts the comment submission itself.
+	 */
+	public function test_a_non_string_country_code_does_not_fatal() {
+		$this->denied_countries = 'DE';
+
+		foreach ( [ '{"country_code":["DE"]}', '{"country_code":{"name":"Germany"}}' ] as $body ) {
+			$this->expect_request( $body );
+
+			self::assertSame(
+				0,
+				CountrySpam::verify( self::make_comment_from( '198.51.100.42' ) ),
+				'a malformed country_code should be ignored, not fatal'
+			);
+
+			$GLOBALS['asb_test_transients'] = [];
+			\AntispamBee\Helpers\LookupCache::flush_memo();
+		}
+	}
+
+	/**
 	 * Expect a single request to the geolocation service.
 	 *
 	 * @param string $body The response body to return.
@@ -380,5 +444,49 @@ class CountrySpamTest extends AbstractRuleTestCase {
 	 */
 	private function expect_no_request(): void {
 		expect( 'wp_safe_remote_get' )->never();
+	}
+
+	/**
+	 * Call the private `get_api_key` method.
+	 *
+	 * @return string The resolved API key.
+	 */
+	private static function get_api_key(): string {
+		$method = new ReflectionMethod( CountrySpam::class, 'get_api_key' );
+		$method->setAccessible( true );
+
+		return $method->invoke( null );
+	}
+
+	/**
+	 * The field is a textarea and `verify()` splits on whitespace, commas and
+	 * semicolons, so a list entered one code per line is ordinary — Antispam Bee
+	 * 2.x accepted the same separators. Splitting only on the comma at save time
+	 * turned such a list into one over-long token, which was discarded, leaving
+	 * the option empty and country filtering doing nothing.
+	 */
+	public function test_country_list_accepts_every_separator_the_rule_parses(): void {
+		$method = new \ReflectionMethod( \AntispamBee\Rules\CountrySpam::class, 'sanitize_iso_codes_string' );
+		$method->setAccessible( true );
+
+		$cases = [
+			'commas'         => [ 'BF,SG,YE', 'BF,SG,YE' ],
+			'commas, spaced' => [ 'BF, SG, YE', 'BF,SG,YE' ],
+			'one per line'   => [ "BF\nSG\nYE", 'BF,SG,YE' ],
+			'spaces'         => [ 'BF SG YE', 'BF,SG,YE' ],
+			'semicolons'     => [ 'BF; SG; YE', 'BF,SG,YE' ],
+			'mixed'          => [ "BF, SG;\nYE", 'BF,SG,YE' ],
+			'lower case'     => [ 'bf,sg', 'BF,SG' ],
+			'empty'          => [ '', '' ],
+			'not a code'     => [ 'BF,XYZ,SG', 'BF,SG' ],
+		];
+
+		foreach ( $cases as $description => list( $stored, $expected ) ) {
+			self::assertSame(
+				$expected,
+				$method->invoke( null, $stored ),
+				"a list written with $description should survive the save"
+			);
+		}
 	}
 }

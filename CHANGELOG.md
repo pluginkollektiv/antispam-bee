@@ -8,9 +8,21 @@
     * Allows using Antispam Bee rules for other reactions than comments, for example, forms
     * The built-in patterns of the regular expression rule now have stable identifiers as array keys,
       so single patterns can be removed or modified via the `antispam_bee_patterns` filter
-    * The spam log now uses a `key=value` format with an ISO 8601 timestamp, records the reasons an
-      item was detected and supports reactions other than comments. Fail2Ban filters written for the
-      previous format need to be updated to match `ip=<HOST>`
+    * A new `ANTISPAM_BEE_SPAM_LOG` constant replaces `ANTISPAM_BEE_LOG_FILE` and writes a
+      `key=value` format with an ISO 8601 timestamp, records the reasons an item was detected and
+      supports reactions other than comments. `ANTISPAM_BEE_LOG_FILE` still works and keeps writing
+      the old format until 4.0. Fail2Ban filters written for the old format need to be updated to
+      match `ip=<HOST>` once you switch
+    * The spam log and the debug log are configured the same way: `ANTISPAM_BEE_SPAM_LOG` and
+      `ANTISPAM_BEE_DEBUG_LOG` take a file path, or `true` for a generated file name, and
+      `ANTISPAM_BEE_SPAM_LOG_DIR` and `ANTISPAM_BEE_DEBUG_LOG_DIR` set the directory for a
+      generated name. `ANTISPAM_BEE_LOG_FILE` and `ANTISPAM_BEE_DEBUG_MODE_ENABLED` are deprecated
+      and show a notice in the admin
+    * The honeypot now also works with themes that render the comment field as a text input
+      instead of a textarea
+    * Enhancement: The country, language and Gravatar rules cache the answers of the external
+      services for a short time, so a burst of comments no longer sends one request per comment
+      and rule
     * Fix: The language rule now also checks comments written in a script that does not delimit
       its words with spaces, for example Chinese, Japanese, Korean or Thai
     * Fix: The language rule no longer marks a comment as spam if the language could not be
@@ -27,9 +39,45 @@
       made the geolocation service reject every lookup. A key set through the
       `antispam_bee_country_spam_apikey` filter is now sent as a request header, which also keeps
       it out of proxy and server logs
+    * Fix: The honeypot field names are stored once instead of being derived from the salts in
+      `wp-config.php` on every request, so a comment form served from a page cache keeps working
+      after those salts are rotated or the site is migrated. A site that configured its salts
+      keeps the field names it already used in Antispam Bee 2.x
     * Enhancement: New `antispam_bee_country_spam_ip` filter to change which address the country
       rule looks up — mask it differently, send the original one for a more precise country, or
       return an empty string to skip the lookup
+    * Fix: The "Trust approved commenters" rule now matches the author name and the email
+      address together, the way WordPress core does for its own "Comment author must have a
+      previously approved comment" setting, instead of trusting every submission that carries a
+      known email address. A commenter who has a user account is matched by that account
+    * Fix: Comments created through the REST API are now checked as well. The REST controller
+      inserts a comment without firing `preprocess_comment`, so such a comment previously
+      reached the database without any rule being applied. The spam reasons and the
+      notification email are now hooked to `wp_insert_comment`, which every channel runs
+      through
+    * Fix: The rules now compare a comment against the database in the same unslashed form
+      WordPress stores it in. An author name or email address containing a quote or a
+      backslash — `O'Brien`, for example — is matched correctly by the "Trust approved
+      commenters" and local spam database rules instead of being missed
+    * Fix: The spam log no longer rejects a Windows absolute path (`C:\...`) for
+      `ANTISPAM_BEE_LOG_FILE`, which silently disabled logging — and with it the documented
+      Fail2Ban setup — on every Windows/IIS install
+    * Fix: The regular expression rule no longer flags every reaction as spam when a pattern
+      added or modified through the `antispam_bee_patterns` filter is emptied out field by
+      field rather than removed entirely
+    * Fix: A spam verdict now only applies to the comment that was checked. Any other comment
+      created later in the same request is no longer marked as spam, and the spam reasons and
+      the notification email are no longer attached to a comment inserted before it
+    * Fix: The regular expression rule now also matches a host or URL written with the lookalike
+      characters a browser maps to ASCII before resolving it — the ideographic full stop in
+      `bit。ly`, for example, or fullwidth letters — which previously slipped past every pattern
+    * Fix: The regular expression rule no longer flags ordinary words that only contain a spam
+      keyword, such as "updating" or "Sussex" from a `mail.ru` or `yandex` address, or a short
+      author name such as "Ed" at the end of "linked" when a URL follows
+    * Fix: A comment or an author name that is just "0" is no longer flagged as empty data
+    * Fix: Deleting old spam now measures the age of a comment in UTC. The database server's local
+      time was compared with the comment's UTC date, so on a server not running in UTC, spam was
+      deleted a few hours too early or too late
 
 * **Deutsch**
     * Kompletter Code-Rewrite und Überarbeitung des Backend-User-Interfaces
@@ -39,9 +87,21 @@
     * Die eingebauten Patterns der Regular-Expression-Regel haben nun feste Bezeichner als Array-Keys,
       sodass einzelne Patterns über den Filter `antispam_bee_patterns` entfernt oder angepasst werden
       können
-    * Das Spam-Log verwendet jetzt ein `key=value`-Format mit einem ISO-8601-Zeitstempel, enthält die
-      Gründe der Erkennung und unterstützt auch andere Reaktionen als Kommentare. Fail2Ban-Filter für
-      das bisherige Format müssen auf `ip=<HOST>` umgestellt werden
+    * Die neue Konstante `ANTISPAM_BEE_SPAM_LOG` ersetzt `ANTISPAM_BEE_LOG_FILE` und schreibt ein
+      `key=value`-Format mit einem ISO-8601-Zeitstempel, enthält die Gründe der Erkennung und
+      unterstützt auch andere Reaktionen als Kommentare. `ANTISPAM_BEE_LOG_FILE` funktioniert
+      weiterhin und schreibt bis 4.0 das alte Format. Fail2Ban-Filter für das alte Format müssen
+      beim Umstieg auf `ip=<HOST>` umgestellt werden
+    * Spam-Log und Debug-Log werden gleich konfiguriert: `ANTISPAM_BEE_SPAM_LOG` und
+      `ANTISPAM_BEE_DEBUG_LOG` nehmen einen Dateipfad oder `true` für einen generierten Dateinamen,
+      `ANTISPAM_BEE_SPAM_LOG_DIR` und `ANTISPAM_BEE_DEBUG_LOG_DIR` legen das Verzeichnis für einen
+      generierten Namen fest. `ANTISPAM_BEE_LOG_FILE` und `ANTISPAM_BEE_DEBUG_MODE_ENABLED` sind
+      veraltet und zeigen einen Hinweis im Admin-Bereich
+    * Der Honeypot funktioniert nun auch mit Themes, die das Kommentarfeld als Text-Input statt als
+      Textarea ausgeben
+    * Verbesserung: Die Länder-, Sprach- und Gravatar-Regel speichern die Antworten der externen
+      Dienste für kurze Zeit zwischen, sodass viele Kommentare in kurzer Zeit nicht mehr eine
+      Anfrage pro Kommentar und Regel auslösen
     * Fix: Die Sprach-Regel prüft nun auch Kommentare in einer Schrift, die ihre Wörter nicht
       durch Leerzeichen trennt, beispielsweise Chinesisch, Japanisch, Koreanisch oder Thai
     * Fix: Die Sprach-Regel markiert einen Kommentar nicht mehr als Spam, wenn die Sprache
@@ -58,9 +118,50 @@
       `apikey`-Parameter führte dazu, dass der Geolokalisierungs-Dienst jede Abfrage ablehnte. Ein
       über den Filter `antispam_bee_country_spam_apikey` gesetzter Key wird nun als Request-Header
       gesendet, was ihn zugleich aus Proxy- und Server-Logs heraushält
+    * Fix: Die Feldnamen des Honeypots werden einmalig gespeichert, anstatt bei jeder Anfrage aus
+      den Salts der `wp-config.php` abgeleitet zu werden. Ein aus einem Page-Cache ausgeliefertes
+      Kommentarformular funktioniert damit auch nach dem Rotieren dieser Salts oder einer Migration
+      der Website weiter. Eine Website mit konfigurierten Salts behält die Feldnamen, die sie schon
+      in Antispam Bee 2.x verwendet hat
     * Verbesserung: Neuer Filter `antispam_bee_country_spam_ip`, um die Adresse zu ändern, die die
       Länder-Regel abfragt – anders maskieren, die ursprüngliche Adresse für ein genaueres Land
       senden oder mit einem leeren String die Abfrage ganz überspringen
+    * Fix: Die Regel „Bereits freigeschalteten Kommentatoren vertrauen“ prüft nun Autorenname
+      und E-Mail-Adresse gemeinsam, so wie es WordPress selbst für die Einstellung
+      „Kommentar-Autor muss einen zuvor genehmigten Kommentar haben“ tut, statt jeder
+      Einsendung mit einer bekannten E-Mail-Adresse zu vertrauen. Ein Kommentator mit
+      Benutzerkonto wird über dieses Konto erkannt
+    * Fix: Über die REST-API erstellte Kommentare werden nun ebenfalls geprüft. Der
+      REST-Controller speichert einen Kommentar, ohne `preprocess_comment` auszulösen, sodass
+      ein solcher Kommentar bisher ohne jede Regel in der Datenbank landete. Die Spam-Gründe
+      und die Benachrichtigungs-E-Mail hängen jetzt an `wp_insert_comment`, das von allen
+      Kanälen durchlaufen wird
+    * Fix: Die Regeln vergleichen einen Kommentar nun in derselben unmaskierten Form mit der
+      Datenbank, in der WordPress ihn speichert. Ein Autorenname oder eine E-Mail-Adresse mit
+      einem Anführungszeichen oder einem Backslash – etwa `O'Brien` – wird von den Regeln
+      „Bereits freigeschalteten Kommentatoren vertrauen“ und „Lokale Spam-Datenbank“ korrekt
+      erkannt, statt übersehen zu werden
+    * Fix: Das Spam-Log lehnt einen absoluten Windows-Pfad (`C:\...`) für `ANTISPAM_BEE_LOG_FILE`
+      nicht mehr ab – dies deaktivierte die Protokollierung und damit auch das dokumentierte
+      Fail2Ban-Setup stillschweigend auf jeder Windows/IIS-Installation
+    * Fix: Die Regular-Expression-Regel markiert nicht mehr jede Reaktion als Spam, wenn ein über
+      den Filter `antispam_bee_patterns` hinzugefügtes oder verändertes Pattern Feld für Feld
+      geleert statt vollständig entfernt wird
+    * Fix: Ein Spam-Urteil gilt nun nur noch für den geprüften Kommentar. Ein anderer Kommentar,
+      der später in derselben Anfrage erstellt wird, wird nicht mehr als Spam markiert, und die
+      Spam-Gründe und die Benachrichtigungs-E-Mail landen nicht mehr bei einem Kommentar, der
+      davor gespeichert wurde
+    * Fix: Die Regular-Expression-Regel erkennt nun auch einen Host oder eine URL, die mit Zeichen
+      geschrieben ist, die ein Browser vor dem Auflösen auf ASCII abbildet – etwa der ideografische
+      Punkt in `bit。ly` oder Vollbreite-Buchstaben –, womit sich bisher jedes Pattern umgehen ließ
+    * Fix: Die Regular-Expression-Regel markiert keine gewöhnlichen Wörter mehr, die ein Spam-Stichwort
+      nur enthalten, etwa „updating“ oder „Sussex“ von einer `mail.ru`- oder `yandex`-Adresse, oder
+      einen kurzen Autorennamen wie „Ed“ am Ende von „linked“, wenn eine URL folgt
+    * Fix: Ein Kommentar oder ein Autorenname, der nur aus „0“ besteht, wird nicht mehr als leere
+      Daten markiert
+    * Fix: Das Löschen alter Spam-Kommentare bestimmt das Alter eines Kommentars nun in UTC. Bisher
+      wurde die lokale Zeit des Datenbankservers mit dem UTC-Datum des Kommentars verglichen, sodass
+      Spam auf einem Server, der nicht in UTC läuft, einige Stunden zu früh oder zu spät gelöscht wurde
 
 ### 2.11.12 ###
 

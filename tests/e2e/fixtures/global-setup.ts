@@ -1,7 +1,7 @@
 import { execSync } from 'child_process';
 
 function wpCli( args: string ): string {
-	return execSync( `npx wp-env run tests-cli wp ${ args }`, {
+	return execSync( `npx wp-env run cli --config=.wp-env.test.json wp ${ args }`, {
 		encoding: 'utf8',
 		stdio: [ 'pipe', 'pipe', 'pipe' ],
 		timeout: 30_000,
@@ -53,13 +53,60 @@ function ensurePostId( id: number, createArgs: string ): void {
 		throw new Error(
 			`E2E setup could not create post ID ${ id }: it is still missing after creating ` +
 				`post ${ createdId } and moving it. The test database is in an unexpected ` +
-				'state — run `npm run env:clean` and start the suite again.'
+				'state — run `npm run env:test:clean` and start the suite again.'
 		);
 	}
 }
 
+/**
+ * Whether a theme is installed.
+ *
+ * @param slug Theme slug to look for.
+ */
+function themeInstalled( slug: string ): boolean {
+	try {
+		wpCli( `theme is-installed ${ slug }` );
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Make sure the active theme exists.
+ *
+ * A core build whose default theme is not installed (the WordPress nightly, for
+ * example) leaves `default` as the active theme. Every front-end page is then
+ * empty, so no spec would find the comment form. Fall back to a bundled theme,
+ * newest first, since older core versions in the CI matrix lack the newer ones.
+ */
+function ensureActiveTheme(): void {
+	if ( themeInstalled( wpCli( 'option get stylesheet' ) ) ) {
+		return;
+	}
+
+	const fallback = [
+		'twentytwentyfive',
+		'twentytwentyfour',
+		'twentytwentythree',
+		'twentytwentyone',
+		'twentytwenty',
+	].find( themeInstalled );
+
+	if ( ! fallback ) {
+		throw new Error(
+			'E2E setup found no usable theme: the active theme is not installed and ' +
+				'neither is any of the bundled fallbacks.'
+		);
+	}
+
+	wpCli( `theme activate ${ fallback }` );
+}
+
 export default async function globalSetup() {
 	wpCli( 'plugin activate antispam-bee' );
+
+	ensureActiveTheme();
 
 	// Use plain (query-string) permalinks so `wp-trackback.php?p=1` resolves
 	// correctly. Pretty permalinks embed the post date which varies per

@@ -148,4 +148,64 @@ class DeleteSpamCronTest extends TestCase {
 
 		$this->assertSame( 14, (int) Settings::get_option( $names['days'] ) );
 	}
+
+	/**
+	 * The retention cutoff is compared with `comment_date_gmt`, so it has to be computed in UTC
+	 * as well. `NOW()` is the database server's local time and would shift the cutoff by the
+	 * server's UTC offset.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @return void
+	 */
+	public function test_cutoff_is_computed_in_utc(): void {
+		$names = $this->option_names();
+		$this->stub_settings(
+			[
+				$names['active'] => 'on',
+				$names['days']   => 14,
+			]
+		);
+
+		define( 'DOING_CRON', true );
+
+		$GLOBALS['wpdb'] = new class() {
+			public $comments    = 'wp_comments';
+			public $commentmeta = 'wp_commentmeta';
+
+			/**
+			 * Queries passed to query(), in order.
+			 *
+			 * @var string[]
+			 */
+			public $queries = [];
+
+			/**
+			 * Substitute the %d placeholder so the test can inspect the final statement.
+			 */
+			public function prepare( $query, ...$args ) {
+				foreach ( $args as $arg ) {
+					$query = preg_replace( '/%d/', (string) (int) $arg, $query, 1 );
+				}
+
+				return $query;
+			}
+
+			/**
+			 * Record the statement instead of running it.
+			 */
+			public function query( $query ) {
+				$this->queries[] = $query;
+
+				return 0;
+			}
+		};
+
+		DeleteSpamCron::run();
+
+		$delete = $GLOBALS['wpdb']->queries[0] ?? '';
+		$this->assertStringContainsString( 'SUBDATE(UTC_TIMESTAMP(), 14) > c.comment_date_gmt', $delete );
+		$this->assertStringNotContainsString( 'NOW()', $delete );
+	}
 }

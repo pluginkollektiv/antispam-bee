@@ -31,14 +31,32 @@ class TextHelper {
 	private const SPACELESS_SCRIPT_LETTERS = '/(?=' . self::LETTERS . ')[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}\p{Thai}\p{Lao}\p{Khmer}\p{Myanmar}\p{Tibetan}]/u';
 
 	/**
+	 * Characters that render as a blank without being whitespace.
+	 *
+	 * `\s` under `/u` covers `\p{Z}`, but a text can be spaced out with code
+	 * points that show as a gap and belong to another category: the format
+	 * characters `\p{Cf}` such as U+200B ZERO WIDTH SPACE and U+FEFF, U+2800
+	 * BRAILLE PATTERN BLANK, and U+3164 HANGUL FILLER. A text separated by those
+	 * counts as a single word, which is how a long comment can slip under a
+	 * minimum-words threshold.
+	 *
+	 * @var string
+	 */
+	private const BLANK_RENDERING = '\p{Cf}\x{2800}\x{3164}';
+
+	/**
 	 * Collapse all whitespace into single spaces and trim the text.
+	 *
+	 * Characters that merely render as a blank are treated as whitespace too, so
+	 * that counting words over the result cannot be defeated by spacing a text
+	 * out with them.
 	 *
 	 * @param string $text The text.
 	 *
 	 * @return string The normalized text.
 	 */
 	public static function normalize_whitespace( string $text ): string {
-		$normalized = preg_replace( '/\s+/u', ' ', $text );
+		$normalized = preg_replace( '/[\s' . self::BLANK_RENDERING . ']+/u', ' ', $text );
 
 		if ( null === $normalized ) {
 			// The text is not valid UTF-8, so fall back to matching bytes.
@@ -46,6 +64,70 @@ class TextHelper {
 		}
 
 		return trim( (string) $normalized );
+	}
+
+	/**
+	 * Fold the characters a browser maps to ASCII before it resolves a host name.
+	 *
+	 * `bit。ly` opens bit.ly: the IDNA mapping (UTS #46) turns U+3002 IDEOGRAPHIC
+	 * FULL STOP, U+FF0E FULLWIDTH FULL STOP and U+FF61 HALFWIDTH IDEOGRAPHIC FULL
+	 * STOP into a label separator, and the fullwidth forms U+FF01–U+FF5E into the
+	 * ASCII characters they are wider copies of. A pattern written for `bit\.ly`
+	 * matches none of those spellings unless the subject is folded the same way
+	 * first.
+	 *
+	 * Deliberately not `idn_to_ascii()`, which needs the `intl` extension that
+	 * WordPress only recommends, and not a full NFKC normalization either: only
+	 * the mappings that matter for a host name are applied, so the result stays
+	 * predictable for the rest of a text.
+	 *
+	 * @param string $text The text.
+	 *
+	 * @return string The text with those characters replaced by their ASCII form.
+	 */
+	public static function fold_fullwidth_ascii( string $text ): string {
+		[ $search, $replace ] = self::fullwidth_ascii_map();
+
+		// A byte-level replacement is safe here: every entry is a complete three-byte
+		// UTF-8 sequence, and a lead byte never occurs inside another character, so
+		// neither valid text nor malformed bytes can be altered by accident.
+		return str_replace( $search, $replace, $text );
+	}
+
+	/**
+	 * The folded characters and their ASCII counterparts, in matching order.
+	 *
+	 * Built once per request. The UTF-8 bytes are assembled by hand so that the
+	 * map needs neither `mbstring` nor `intl`, which the plugin does not require.
+	 *
+	 * @return array{0: string[], 1: string[]} The characters to replace and their replacements.
+	 */
+	private static function fullwidth_ascii_map(): array {
+		static $map = null;
+
+		if ( null !== $map ) {
+			return $map;
+		}
+
+		$search  = [ "\u{3002}", "\u{FF61}" ];
+		$replace = [ '.', '.' ];
+
+		// The fullwidth block U+FF01–U+FF5E mirrors ASCII U+0021–U+007E at a fixed offset.
+		for ( $ascii = 0x21; $ascii <= 0x7E; $ascii++ ) {
+			$code_point = 0xFEE0 + $ascii;
+
+			$search[]  = pack(
+				'C3',
+				0xE0 | ( $code_point >> 12 ),
+				0x80 | ( ( $code_point >> 6 ) & 0x3F ),
+				0x80 | ( $code_point & 0x3F )
+			);
+			$replace[] = chr( $ascii );
+		}
+
+		$map = [ $search, $replace ];
+
+		return $map;
 	}
 
 	/**

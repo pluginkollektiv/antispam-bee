@@ -10,6 +10,7 @@ namespace AntispamBee\Admin;
 use AntispamBee\GeneralOptions\Statistics;
 use AntispamBee\Helpers\DashboardHelper;
 use AntispamBee\Helpers\Settings;
+use AntispamBee\PostProcessors\UpdateSpamCount;
 
 /**
  * Dashboard widgets handler.
@@ -28,11 +29,15 @@ class DashboardWidgets {
 	/**
 	 * Display the spam counts on the dashboard.
 	 *
-	 * @param string[] $items Initial array with dashboard items.
+	 * @param mixed $items Initial array with dashboard items.
 	 *
-	 * @return  string[] Merged array with dashboard items.
+	 * @return string[] Merged array with dashboard items.
 	 */
-	public static function add_dashboard_count( array $items = [] ): array {
+	public static function add_dashboard_count( $items = [] ): array {
+		if ( ! is_array( $items ) ) {
+			$items = [];
+		}
+
 		if ( ! current_user_can( 'manage_options' ) || ! Statistics::is_active() ) {
 			return $items;
 		}
@@ -82,6 +87,6 @@ class DashboardWidgets {
 	 * Return the number of spam comments.
 	 */
 	private static function get_spam_count(): int {
-		return intval( Settings::get_option( 'spam_count', '' ) );
+		return UpdateSpamCount::get_count();
 	}
 }

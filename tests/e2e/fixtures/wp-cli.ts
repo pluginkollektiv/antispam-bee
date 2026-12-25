@@ -35,6 +35,20 @@ export class WpCli {
 		deleteByStatus( 'hold' );
 	}
 
+	/**
+	 * Whether the running core has `WP_HTML_Tag_Processor` (available since WP 6.2).
+	 *
+	 * The honeypot's whole-page output-buffer injection requires it; on older core,
+	 * the rule stays unavailable regardless of the stored option.
+	 */
+	hasTagProcessor(): boolean {
+		return (
+			this.run(
+				`eval 'echo class_exists( "WP_HTML_Tag_Processor" ) ? "1" : "0";'`
+			) === '1'
+		);
+	}
+
 	pluginActivate( slug: string ): void {
 		this.run( `plugin activate ${ slug }` );
 	}
@@ -44,7 +58,7 @@ export class WpCli {
 	}
 
 	private run( args: string ): string {
-		const cmd = `npx wp-env run tests-cli wp ${ args }`;
+		const cmd = `npx wp-env run cli --config=.wp-env.test.json wp ${ args }`;
 		try {
 			return execSync( cmd, {
 				encoding: 'utf8',

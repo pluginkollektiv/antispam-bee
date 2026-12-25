@@ -56,8 +56,7 @@ class EmptyData extends Base implements SpamReason {
 		 */
 		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		$allow_empty_reaction = apply_filters( 'allow_empty_comment', false, $item );
-		$content              = $item['body'] ?? '';
-		if ( ! $allow_empty_reaction && empty( $content ) ) {
+		if ( ! $allow_empty_reaction && self::is_empty( $item['body'] ?? null ) ) {
 			return 999;
 		}
 
@@ -66,7 +65,7 @@ class EmptyData extends Base implements SpamReason {
 		}
 
 		if ( ContentTypeHelper::COMMENT_TYPE === $item['reaction_type'] ) {
-			if ( get_option( 'require_name_email' ) && ( empty( $item['email'] ) || empty( $item['author'] ) ) ) {
+			if ( get_option( 'require_name_email' ) && ( self::is_empty( $item['email'] ?? null ) || self::is_empty( $item['author'] ?? null ) ) ) {
 				return 999;
 			}
 		}
@@ -79,6 +78,24 @@ class EmptyData extends Base implements SpamReason {
 		}
 
 		return 0;
+	}
+
+	/**
+	 * Whether a field holds no value.
+	 *
+	 * Unlike `empty()`, the string "0" is a value: WordPress core accepts a comment or an
+	 * author name that is just "0", so it must not be flagged as missing.
+	 *
+	 * @param mixed $value Field value.
+	 *
+	 * @return bool Whether the field is empty.
+	 */
+	private static function is_empty( $value ): bool {
+		if ( is_array( $value ) ) {
+			return [] === $value;
+		}
+
+		return null === $value || '' === $value || false === $value;
 	}
 
 	/**
