@@ -302,7 +302,7 @@ class Honeypot extends ControllableBase implements SpamReason {
 	 * @return string|null The rule description, or null.
 	 */
 	public static function get_description(): ?string {
-		return __( 'No review of already commented users', 'antispam-bee' );
+		return __( 'Adds a hidden field to the comment form to catch bots.', 'antispam-bee' );
 	}
 
 	/**
