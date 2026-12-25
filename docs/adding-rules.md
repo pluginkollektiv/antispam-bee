@@ -44,6 +44,7 @@ denylist:
 <?php
 namespace My_Plugin\Rules;
 
+use AntispamBee\Admin\Fields\FieldBuilder;
 use AntispamBee\Helpers\Settings;
 use AntispamBee\Rules\ControllableBase;
 
@@ -66,11 +67,9 @@ class My_Rule extends ControllableBase {
 
     public static function get_options(): array {
         return [
-            [
-                'type'        => 'textarea',
-                'label'       => __( 'Denylisted words, comma-separated', 'my-plugin' ),
-                'option_name' => 'denylist',
-            ],
+            FieldBuilder::textarea()
+                ->label( __( 'Denylisted words, comma-separated', 'my-plugin' ) )
+                ->option_name( 'denylist' ),
         ];
     }
 
@@ -120,9 +119,10 @@ A `ControllableBase` rule automatically gets an "active" checkbox on the setting
 reaction type (stored as the `rule_{slug}_active` option — see
 [Integrating your own content](integrating-own-content.md) for how activation defaults are set).
 Override `get_options()` to add further settings fields of your own, as in the example above. Each
-entry is an array describing one field:
+entry is a `FieldOptions` object describing one field. Start with a `FieldBuilder` method for the
+field type (`checkbox()`, `checkbox_group()`, `input()`, `inline()`, `select()` or `textarea()`) and
+chain these setters:
 
-- `type` — the field type (e.g. `checkbox`, `text`, `textarea`).
 - `label` — the field's label. `label_kses` can allow specific HTML tags in it (see `CountrySpam`
   for an example that links to an external reference from its label).
 - `option_name` — the option's name, without the `rule_{slug}_` prefix that's added automatically.

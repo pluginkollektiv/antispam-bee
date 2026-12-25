@@ -3,6 +3,8 @@
 namespace AntispamBee\Tests\Unit\Admin\Fields;
 
 use AntispamBee\Admin\Fields\CheckboxGroup;
+use AntispamBee\Admin\Fields\FieldBuilder;
+use AntispamBee\Admin\Fields\FieldOptions;
 use AntispamBee\Helpers\Settings;
 use AntispamBee\PostProcessors\DeleteForReasons;
 use Yoast\WPTestUtils\BrainMonkey\TestCase;
@@ -70,11 +72,11 @@ class CheckboxGroupTest extends TestCase {
 	/**
 	 * Render a checkbox group and return the captured HTML.
 	 *
-	 * @param array<string, mixed> $option Field options.
+	 * @param FieldOptions $option Field options.
 	 *
 	 * @return string The rendered HTML.
 	 */
-	private function render( array $option ): string {
+	private function render( FieldOptions $option ): string {
 		$field = new CheckboxGroup( 'comment', $option, DeleteForReasons::class );
 
 		ob_start();
@@ -83,12 +85,10 @@ class CheckboxGroupTest extends TestCase {
 	}
 
 	public function test_output_is_unchanged_without_disabled_keys(): void {
-		$option = [
-			'label'       => 'Reasons',
-			'type'        => 'checkbox-group',
-			'options'     => [ 'bbcode' => 'BBCode', 'nohtml' => 'No HTML' ],
-			'option_name' => 'reasons',
-		];
+		$option = FieldBuilder::checkbox_group()
+			->label( 'Reasons' )
+			->choices( [ 'bbcode' => 'BBCode', 'nohtml' => 'No HTML' ] )
+			->option_name( 'reasons' );
 
 		$html = $this->render( $option );
 
@@ -100,13 +100,11 @@ class CheckboxGroupTest extends TestCase {
 	}
 
 	public function test_disabled_rule_renders_disabled_input_and_label_class(): void {
-		$option = [
-			'label'         => 'Reasons',
-			'type'          => 'checkbox-group',
-			'options'       => [ 'bbcode' => 'BBCode', 'nohtml' => 'No HTML' ],
-			'disabled_keys' => [ 'bbcode' => true ],
-			'option_name'   => 'reasons',
-		];
+		$option = FieldBuilder::checkbox_group()
+			->label( 'Reasons' )
+			->choices( [ 'bbcode' => 'BBCode', 'nohtml' => 'No HTML' ] )
+			->disabled_keys( [ 'bbcode' => true ] )
+			->option_name( 'reasons' );
 
 		$html = $this->render( $option );
 
@@ -128,13 +126,11 @@ class CheckboxGroupTest extends TestCase {
 		// The user previously stored `on` for `bbcode` while the rule was active.
 		$this->stored_options['comment']['post_processor_asb_delete_for_reasons_reasons'] = [ 'bbcode' => 'on' ];
 
-		$option = [
-			'label'         => 'Reasons',
-			'type'          => 'checkbox-group',
-			'options'       => [ 'bbcode' => 'BBCode', 'nohtml' => 'No HTML' ],
-			'disabled_keys' => [ 'bbcode' => true ],
-			'option_name'   => 'reasons',
-		];
+		$option = FieldBuilder::checkbox_group()
+			->label( 'Reasons' )
+			->choices( [ 'bbcode' => 'BBCode', 'nohtml' => 'No HTML' ] )
+			->disabled_keys( [ 'bbcode' => true ] )
+			->option_name( 'reasons' );
 
 		$html = $this->render( $option );
 
@@ -153,13 +149,11 @@ class CheckboxGroupTest extends TestCase {
 	public function test_stored_off_value_renders_unchecked_but_still_disabled(): void {
 		$this->stored_options['comment']['post_processor_asb_delete_for_reasons_reasons'] = [ 'bbcode' => 'off' ];
 
-		$option = [
-			'label'         => 'Reasons',
-			'type'          => 'checkbox-group',
-			'options'       => [ 'bbcode' => 'BBCode', 'nohtml' => 'No HTML' ],
-			'disabled_keys' => [ 'bbcode' => true ],
-			'option_name'   => 'reasons',
-		];
+		$option = FieldBuilder::checkbox_group()
+			->label( 'Reasons' )
+			->choices( [ 'bbcode' => 'BBCode', 'nohtml' => 'No HTML' ] )
+			->disabled_keys( [ 'bbcode' => true ] )
+			->option_name( 'reasons' );
 
 		$html = $this->render( $option );
 
@@ -169,13 +163,11 @@ class CheckboxGroupTest extends TestCase {
 	}
 
 	public function test_row_with_active_field_points_to_the_rule_checkbox(): void {
-		$option = [
-			'label'         => 'Reasons',
-			'type'          => 'checkbox-group',
-			'options'       => [ 'asb-bbcode' => 'BBCode', 'nohtml' => 'No HTML' ],
-			'active_fields' => [ 'asb-bbcode' => 'rule_asb_bbcode_active' ],
-			'option_name'   => 'reasons',
-		];
+		$option = FieldBuilder::checkbox_group()
+			->label( 'Reasons' )
+			->choices( [ 'asb-bbcode' => 'BBCode', 'nohtml' => 'No HTML' ] )
+			->active_fields( [ 'asb-bbcode' => 'rule_asb_bbcode_active' ] )
+			->option_name( 'reasons' );
 
 		$html = $this->render( $option );
 
@@ -188,12 +180,10 @@ class CheckboxGroupTest extends TestCase {
 	}
 
 	public function test_row_uses_escaped_name_and_id(): void {
-		$option = [
-			'label'       => 'Reasons',
-			'type'        => 'checkbox-group',
-			'options'     => [ 'bbcode' => 'BBCode' ],
-			'option_name' => 'reasons',
-		];
+		$option = FieldBuilder::checkbox_group()
+			->label( 'Reasons' )
+			->choices( [ 'bbcode' => 'BBCode' ] )
+			->option_name( 'reasons' );
 
 		$html = $this->render( $option );
 

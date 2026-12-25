@@ -7,6 +7,8 @@
 
 namespace AntispamBee\PostProcessors;
 
+use AntispamBee\Admin\Fields\FieldBuilder;
+use AntispamBee\Admin\Fields\FieldOptions;
 use AntispamBee\Handlers\Rules;
 use AntispamBee\Helpers\Sanitize;
 use AntispamBee\Helpers\Settings;
@@ -79,7 +81,7 @@ class DeleteForReasons extends ControllableBase {
 	 *
 	 * {@inheritDoc}
 	 *
-	 * @return array<int, array<string, mixed>> The post-processor options.
+	 * @return array<int, FieldOptions> The post-processor options.
 	 * @throws ReflectionException
 	 */
 	public static function get_options(): array {
@@ -109,21 +111,21 @@ class DeleteForReasons extends ControllableBase {
 				}
 			}
 
-			$options[] = [
-				'valid_for'     => $reaction_type,
-				'label'         => __( 'Reasons', 'antispam-bee' ),
-				'description'   => __( 'Only spam found by an active rule is deleted. To select a reason, activate its rule.', 'antispam-bee' ),
-				'type'          => 'checkbox-group',
-				'options'       => $checkbox_options,
-				'disabled_keys' => $disabled_keys,
-				'active_fields' => $active_fields,
-				'option_name'   => 'reasons',
+			$options[] = FieldBuilder::checkbox_group()
+				->valid_for( $reaction_type )
+				->label( __( 'Reasons', 'antispam-bee' ) )
+				->description( __( 'Only spam found by an active rule is deleted. To select a reason, activate its rule.', 'antispam-bee' ) )
+				->choices( $checkbox_options )
+				->disabled_keys( $disabled_keys )
+				->active_fields( $active_fields )
+				->option_name( 'reasons' )
 				// Sanitize still keys on the full option list on purpose: a disabled reason must keep its
 				// stored value, so re-enabling the rule restores the user's earlier choice.
-				'sanitize'      => function ( $value ) use ( $checkbox_options ) {
-					return Sanitize::checkbox_group( $value, $checkbox_options );
-				},
-			];
+				->sanitize(
+					function ( $value ) use ( $checkbox_options ) {
+						return Sanitize::checkbox_group( $value, $checkbox_options );
+					}
+				);
 		}
 
 		return $options;

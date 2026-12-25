@@ -20,8 +20,8 @@ class CheckboxGroup extends Field implements RenderElement {
 	public function render(): void {
 		// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped
 
-		$options = $this->option['options'] ?? [];
-		if ( ! is_array( $options ) ) {
+		$options = $this->option->get_choices();
+		if ( empty( $options ) ) {
 			return;
 		}
 
@@ -30,13 +30,8 @@ class CheckboxGroup extends Field implements RenderElement {
 			$this->get_label()
 		);
 
-		$disabled_keys = isset( $this->option['disabled_keys'] ) && is_array( $this->option['disabled_keys'] )
-			? $this->option['disabled_keys']
-			: [];
-
-		$active_fields = isset( $this->option['active_fields'] ) && is_array( $this->option['active_fields'] )
-			? $this->option['active_fields']
-			: [];
+		$disabled_keys = $this->option->get_disabled_keys();
+		$active_fields = $this->option->get_active_fields();
 
 		foreach ( $options as $key => $value ) {
 			$is_disabled = isset( $disabled_keys[ $key ] );
