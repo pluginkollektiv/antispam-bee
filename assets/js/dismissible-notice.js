@@ -1,11 +1,15 @@
 /**
- * Dismiss the pre-release notice.
+ * Dismiss an Antispam Bee admin notice via AJAX.
+ *
+ * Shared by every dismissible notice the plugin renders. Each notice carries
+ * its own dismiss action, nonce and fallback URL as data attributes, so a
+ * single script can handle all of them generically.
  */
 ( () => {
 	'use strict';
 
 	document.addEventListener( 'DOMContentLoaded', () => {
-		const notices = document.querySelectorAll( '[data-antispam-bee-pre-release-notice]' );
+		const notices = document.querySelectorAll( '[data-antispam-bee-dismissible-notice]' );
 
 		for ( const notice of notices ) {
 			notice.addEventListener( 'click', ( event ) => {
@@ -23,13 +27,17 @@
 					event.preventDefault();
 				}
 
-				const href = notice.dataset.antispamBeeDismissLink;
+				const {
+					antispamBeeDismissAction: action,
+					antispamBeeDismissNonce: nonce,
+					antispamBeeDismissLink: href,
+				} = notice.dataset;
 
 				// The notice may already be gone once core has handled the close
 				// button, so only hide it here when the AJAX call finished before
 				// core's own removal.
-				wp.ajax.post( antispamBeePreReleaseNotice.action, {
-					_ajax_nonce: antispamBeePreReleaseNotice.nonce,
+				wp.ajax.post( action, {
+					_ajax_nonce: nonce,
 				} )
 					.done( () => {
 						if ( notice.isConnected ) {

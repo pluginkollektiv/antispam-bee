@@ -117,7 +117,8 @@ class PreReleaseNotice {
 		}
 
 		printf(
-			'<div class="notice notice-warning is-dismissible" data-antispam-bee-pre-release-notice data-antispam-bee-dismiss-link="%5$s">' .
+			'<div class="notice notice-warning is-dismissible" data-antispam-bee-dismissible-notice ' .
+			'data-antispam-bee-dismiss-link="%5$s" data-antispam-bee-dismiss-action="%9$s" data-antispam-bee-dismiss-nonce="%10$s">' .
 			'<p><strong>%1$s</strong></p>' .
 			'<p>%2$s</p>' .
 			'<p>%3$s</p>' .
@@ -139,7 +140,9 @@ class PreReleaseNotice {
 			esc_html__( 'Dismiss', 'antispam-bee' ),
 			// The spam log line is sanitized above.
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			$spam_log_line
+			$spam_log_line,
+			esc_attr( self::DISMISS_ACTION ),
+			esc_attr( wp_create_nonce( self::DISMISS_ACTION ) )
 		);
 	}
 
@@ -154,20 +157,11 @@ class PreReleaseNotice {
 		}
 
 		wp_enqueue_script(
-			'antispam-bee-pre-release-notice',
-			plugin_dir_url( MAIN_PLUGIN_FILE ) . 'assets/js/pre-release-notice.js',
+			'antispam-bee-dismissible-notice',
+			plugin_dir_url( MAIN_PLUGIN_FILE ) . 'assets/js/dismissible-notice.js',
 			[ 'wp-util' ],
 			PLUGIN_VERSION,
 			true
-		);
-
-		wp_localize_script(
-			'antispam-bee-pre-release-notice',
-			'antispamBeePreReleaseNotice',
-			[
-				'action' => self::DISMISS_ACTION,
-				'nonce'  => wp_create_nonce( self::DISMISS_ACTION ),
-			]
 		);
 	}
 
