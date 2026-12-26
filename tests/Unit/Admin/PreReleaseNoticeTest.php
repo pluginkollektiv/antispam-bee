@@ -106,6 +106,8 @@ class PreReleaseNoticeTest extends TestCase {
 		self::assertStringContainsString( 'is-dismissible', $output );
 		self::assertStringContainsString( '<code>3.0.0-beta.2</code>', $output );
 		self::assertStringNotContainsString( '<button type="button" class="notice-dismiss"', $output );
+		self::assertStringContainsString( 'see if a newer pre-release is available', $output );
+		self::assertStringContainsString( 'Release notes', $output );
 	}
 
 	public function test_only_the_dismiss_link_carries_the_dismiss_marker(): void {
@@ -201,6 +203,15 @@ class PreReleaseNoticeTest extends TestCase {
 		self::mock_dependencies( true, '3.0.0-RC.1' );
 
 		self::assertStringContainsString( 'pre-release', self::render_for( 'plugins.php' ) );
+	}
+
+	public function test_invites_checking_for_newer_prerelease_versions(): void {
+		self::mock_dependencies();
+
+		$output = self::render_for( 'plugins.php' );
+
+		self::assertStringContainsString( 'see if a newer pre-release is available', $output );
+		self::assertStringContainsString( 'Release notes', $output );
 	}
 
 	public function test_enqueues_assets_on_the_plugins_list(): void {
