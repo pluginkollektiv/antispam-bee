@@ -224,6 +224,35 @@ class RegexpSpamTest extends AbstractRuleTestCase {
 	}
 
 	/**
+	 * "porn" and "xxx" are deliberately not anchored to a word start, because
+	 * link-farm spam from these addresses routinely glues them into a CamelCase
+	 * URL slug where no word boundary exists for \b to match on.
+	 */
+	public function test_verify_russian_email_pattern_matches_porn_and_xxx_inside_a_slug() {
+		$item          = self::make_comment();
+		$item['email'] = 'reader@yandex.com';
+
+		$item['body'] = 'Check out https://example.com/ChineseXxxPornChineseXxxPorn0';
+		self::assertSame( 1, RegexpSpam::verify( $item ), 'A slug gluing "xxx" and "porn" together should still be flagged' );
+	}
+
+	/**
+	 * Cyrillic equivalents of the Latin keywords catch the same spam when its
+	 * own text is written in Cyrillic, instead of relying on a Latin host or
+	 * domain name for the match.
+	 */
+	public function test_verify_russian_email_pattern_matches_cyrillic_keywords() {
+		$item          = self::make_comment();
+		$item['email'] = 'reader@mail.ru';
+
+		$item['body'] = 'Секс шоп для взрослых';
+		self::assertSame( 1, RegexpSpam::verify( $item ), 'A Cyrillic keyword at the start of a word should be flagged' );
+
+		$item['body'] = 'Обсуждаем интерсекс людей на форуме';
+		self::assertSame( 0, RegexpSpam::verify( $item ), 'A Cyrillic keyword inside another word must not be flagged' );
+	}
+
+	/**
 	 * The author name followed by a URL only matches the name as a whole word, so a short
 	 * name such as "Ed" does not match inside "linked".
 	 */
