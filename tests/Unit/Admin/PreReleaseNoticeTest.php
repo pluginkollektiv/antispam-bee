@@ -352,6 +352,51 @@ class PreReleaseNoticeTest extends TestCase {
 		self::assertSame( 403, $captured[2], 'The non-AJAX denial must carry an HTTP 403 status' );
 	}
 
+	public function test_includes_spam_log_path_when_logging_is_enabled(): void {
+		self::mock_dependencies();
+		when( 'defined' )->alias(
+			static function ( $constant ) {
+				if ( 'ANTISPAM_BEE_SPAM_LOG' === $constant ) {
+					return true;
+				}
+
+				return \defined( $constant );
+			}
+		);
+		when( 'constant' )->alias(
+			static function ( $constant ) {
+				if ( 'ANTISPAM_BEE_SPAM_LOG' === $constant ) {
+					return '/var/log/antispam-bee-spam.log';
+				}
+
+				return \constant( $constant );
+			}
+		);
+
+		$output = self::render_for( 'plugins.php' );
+
+		self::assertStringContainsString( 'Spam log:', $output );
+		self::assertStringContainsString( '/var/log/antispam-bee-spam.log', $output );
+		self::assertStringContainsString( '<code>/var/log/antispam-bee-spam.log</code>', $output );
+	}
+
+	public function test_excludes_spam_log_path_when_logging_is_disabled(): void {
+		self::mock_dependencies();
+		when( 'defined' )->alias(
+			static function ( $constant ) {
+				if ( 'ANTISPAM_BEE_SPAM_LOG' === $constant ) {
+					return false;
+				}
+
+				return \defined( $constant );
+			}
+		);
+
+		$output = self::render_for( 'plugins.php' );
+
+		self::assertStringNotContainsString( 'Spam log:', $output );
+	}
+
 	/**
 	 * Data provider for pre-release detection.
 	 *
