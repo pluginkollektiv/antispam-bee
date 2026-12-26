@@ -7,6 +7,8 @@
 
 namespace AntispamBee\Admin;
 
+use AntispamBee\Helpers\LogPath;
+use AntispamBee\PostProcessors\UpdateSpamLog;
 use const AntispamBee\MAIN_PLUGIN_FILE;
 use const AntispamBee\PLUGIN_VERSION;
 
@@ -104,11 +106,22 @@ class PreReleaseNotice {
 			)
 		);
 
+		$spam_log_path = LogPath::resolve( 'ANTISPAM_BEE_SPAM_LOG', 'ANTISPAM_BEE_SPAM_LOG_DIR', UpdateSpamLog::LOG_PREFIX );
+		$spam_log_line = '';
+		if ( null !== $spam_log_path ) {
+			$spam_log_line = sprintf(
+				'<p>%s <code>%s</code></p>',
+				esc_html__( 'Spam log:', 'antispam-bee' ),
+				esc_html( $spam_log_path )
+			);
+		}
+
 		printf(
 			'<div class="notice notice-warning is-dismissible" data-antispam-bee-pre-release-notice data-antispam-bee-dismiss-link="%5$s">' .
 			'<p><strong>%1$s</strong></p>' .
 			'<p>%2$s</p>' .
 			'<p>%3$s</p>' .
+			'%8$s' .
 			'<p><a class="button" href="%4$s" target="_blank" rel="noopener noreferrer">%6$s</a> ' .
 			'<a class="button" href="%5$s" data-antispam-bee-dismiss>%7$s</a></p>' .
 			'</div>',
@@ -123,7 +136,10 @@ class PreReleaseNotice {
 			esc_url( self::FEEDBACK_URL ),
 			esc_url( $dismiss_url ),
 			esc_html__( 'Release notes', 'antispam-bee' ),
-			esc_html__( 'Dismiss', 'antispam-bee' )
+			esc_html__( 'Dismiss', 'antispam-bee' ),
+			// The spam log line is sanitized above.
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			$spam_log_line
 		);
 	}
 
