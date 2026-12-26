@@ -117,12 +117,12 @@ class PreReleaseNotice {
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			$version_label,
 			esc_html__(
-				'This is a pre-release and not intended for production. Please test it and report any issues you find.',
+				'This is a pre-release and not intended for production. Please test it and report any issues you find. Check the release notes to see if a newer pre-release is available.',
 				'antispam-bee'
 			),
 			esc_url( self::FEEDBACK_URL ),
 			esc_url( $dismiss_url ),
-			esc_html__( 'Report a bug', 'antispam-bee' ),
+			esc_html__( 'Release notes', 'antispam-bee' ),
 			esc_html__( 'Dismiss', 'antispam-bee' )
 		);
 	}
