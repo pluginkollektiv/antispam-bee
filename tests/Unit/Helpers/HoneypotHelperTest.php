@@ -533,6 +533,8 @@ class HoneypotHelperTest extends TestCase {
 	 * @preserveGlobalState disabled
 	 */
 	public function test_inject_into_page_rewrites_a_genuine_comment_field_on_a_whole_page(): void {
+		when( 'wp_generate_password' )->justReturn( 'test-anchor-marker' );
+
 		$name = Honeypot::get_secret_name_for_post();
 		$page = '<html><body><form><textarea id="comment" name="comment" rows="8">Draft text</textarea></form></body></html>';
 
@@ -569,6 +571,8 @@ class HoneypotHelperTest extends TestCase {
 	 * @preserveGlobalState disabled
 	 */
 	public function test_inject_into_page_ignores_a_decoy_while_rewriting_the_genuine_field(): void {
+		when( 'wp_generate_password' )->justReturn( 'test-anchor-marker' );
+
 		$name  = Honeypot::get_secret_name_for_post();
 		$decoy = '<textarea data-x=" name=comment autofocus onfocus=alert(1) x"></textarea>';
 		$page  = $decoy . '<form><textarea id="comment" name="comment"></textarea></form>';
@@ -599,6 +603,7 @@ class HoneypotHelperTest extends TestCase {
 	 * @preserveGlobalState disabled
 	 */
 	public function test_inject_into_page_skips_the_id_swap_script_on_amp(): void {
+		when( 'wp_generate_password' )->justReturn( 'test-anchor-marker' );
 		when( 'amp_is_request' )->justReturn( true );
 
 		$name = Honeypot::get_secret_name_for_post();
@@ -618,6 +623,8 @@ class HoneypotHelperTest extends TestCase {
 	 * @preserveGlobalState disabled
 	 */
 	public function test_inject_into_page_finds_a_comment_textarea_without_the_id_by_its_name(): void {
+		when( 'wp_generate_password' )->justReturn( 'test-anchor-marker' );
+
 		$name = Honeypot::get_secret_name_for_post();
 		$page = '<form action="/wp-comments-post.php" method="post"><textarea name="comment" class="field"></textarea></form>';
 
