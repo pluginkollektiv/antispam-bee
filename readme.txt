@@ -220,6 +220,23 @@ You can report security bugs through the Patchstack Vulnerability Disclosure Pro
     * Fix: A comment or an author name that is just "0" is no longer flagged as empty data
     * Fix: Deleting old spam now measures the age of a comment in UTC. The database server's local time was compared with the comment's UTC date, so on a server not running in UTC, spam was deleted a few hours too early or too late
 
+### 2.12.0 ###
+  * Security: Fixed a stored XSS where a Contributor-level post could hide `name=comment` inside another attribute's quoted value and have the honeypot rewrite splice it into a real, executing attribute when "Check complete site markup for comment forms" was on, which it effectively was by default
+  * Security: An unset "Check complete site markup for comment forms" option is no longer treated as enabled
+  * Security: Fixed two further bypasses of the honeypot rewrite fix above: a `name="comment` value without its closing quote, and an `id` attribute whose opening and closing quotes did not match, could each still let attacker-chosen text following them be echoed back as real, executing attributes
+  * Security: On WordPress 6.2 and higher, "Check complete site markup for comment forms" now locates and rewrites the comment textarea with `WP_HTML_Tag_Processor` instead of a regex scan of the raw page, so attacker-chosen text that merely looks like a `<textarea name="comment" ...>` tag can no longer be mistaken for the genuine field; sites on older WordPress versions keep the regex-based fallback
+  * Enhancement: Admin notice recruiting testers for the Antispam Bee 3.0.0 pre-release
+
+### 2.11.13 ###
+  * Enhancement: New filter `antispam_bee_honeypot_styles` to change the styles of the honeypot field
+  * Fix: Escape the URL of the settings link (Thanks @thisismyurl!)
+  * Fix: Strip tags in the spam notification email the WordPress way (Thanks @thisismyurl!)
+  * Fix: Show the plugin update notice again (Thanks @thisismyurl!)
+  * Fix: Reject more invalid paths for the spam log file (Thanks @thisismyurl!)
+  * Fix: Return a boolean from the mobile theme check (Thanks @thisismyurl!)
+  * Tweak: Use the WordPress function for the word count type
+  * Maintenance: Tested up to WordPress 7.1
+
 ### 2.11.12 ###
   * Fix: Fatal error in the dashboard spam counter (Thanks @robertstaddon!)
 
