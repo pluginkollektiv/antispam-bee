@@ -354,6 +354,82 @@ class PreReleaseNoticeTest extends TestCase {
 
 	public function test_includes_spam_log_path_when_logging_is_enabled(): void {
 		self::mock_dependencies();
+		$log_path = sys_get_temp_dir() . '/antispam-bee-test-log.log';
+		when( 'defined' )->alias(
+			static function ( $constant ) {
+				if ( 'ANTISPAM_BEE_SPAM_LOG' === $constant ) {
+					return true;
+				}
+
+				return \defined( $constant );
+			}
+		);
+		when( 'constant' )->alias(
+			static function ( $constant ) use ( $log_path ) {
+				if ( 'ANTISPAM_BEE_SPAM_LOG' === $constant ) {
+					return $log_path;
+				}
+
+				return \constant( $constant );
+			}
+		);
+
+		$output = self::render_for( 'plugins.php' );
+
+		self::assertStringContainsString( 'Spam log:', $output );
+		self::assertStringContainsString( $log_path, $output );
+		self::assertStringContainsString( '<code>' . $log_path . '</code>', $output );
+	}
+
+	public function test_excludes_spam_log_path_when_logging_is_disabled(): void {
+		self::mock_dependencies();
+		when( 'defined' )->alias(
+			static function ( $constant ) {
+				if ( 'ANTISPAM_BEE_SPAM_LOG' === $constant ) {
+					return false;
+				}
+
+				return \defined( $constant );
+			}
+		);
+
+		$output = self::render_for( 'plugins.php' );
+
+		self::assertStringNotContainsString( 'Spam log:', $output );
+	}
+
+	/**
+	 * A constant cannot be undefined once it is set, so this needs its own process,
+	 * mirroring {@see \AntispamBee\Tests\Unit\Helpers\DebugModeDeprecatedConstantTest}.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_includes_spam_log_path_resolved_through_the_legacy_constant(): void {
+		$log_path = sys_get_temp_dir() . '/antispam-bee-legacy-test-log.log';
+		define( 'ANTISPAM_BEE_LOG_FILE', $log_path );
+
+		self::mock_dependencies();
+		$notices = [];
+		when( '_doing_it_wrong' )->alias(
+			static function ( $function ) use ( &$notices ): void {
+				$notices[] = $function;
+			}
+		);
+
+		$output = self::render_for( 'plugins.php' );
+
+		self::assertStringContainsString(
+			'Spam log:',
+			$output,
+			'The notice must surface the path even when only the deprecated constant is set'
+		);
+		self::assertStringContainsString( $log_path, $output );
+		self::assertSame( [ 'ANTISPAM_BEE_LOG_FILE' ], $notices );
+	}
+
+	public function test_excludes_spam_log_path_when_the_target_is_not_writable(): void {
+		self::mock_dependencies();
 		when( 'defined' )->alias(
 			static function ( $constant ) {
 				if ( 'ANTISPAM_BEE_SPAM_LOG' === $constant ) {
@@ -366,29 +442,11 @@ class PreReleaseNoticeTest extends TestCase {
 		when( 'constant' )->alias(
 			static function ( $constant ) {
 				if ( 'ANTISPAM_BEE_SPAM_LOG' === $constant ) {
-					return '/var/log/antispam-bee-spam.log';
+					// Not writable by the test process, so the resolved path must be suppressed.
+					return '/usr/bin/antispam-bee-test-log.log';
 				}
 
 				return \constant( $constant );
-			}
-		);
-
-		$output = self::render_for( 'plugins.php' );
-
-		self::assertStringContainsString( 'Spam log:', $output );
-		self::assertStringContainsString( '/var/log/antispam-bee-spam.log', $output );
-		self::assertStringContainsString( '<code>/var/log/antispam-bee-spam.log</code>', $output );
-	}
-
-	public function test_excludes_spam_log_path_when_logging_is_disabled(): void {
-		self::mock_dependencies();
-		when( 'defined' )->alias(
-			static function ( $constant ) {
-				if ( 'ANTISPAM_BEE_SPAM_LOG' === $constant ) {
-					return false;
-				}
-
-				return \defined( $constant );
 			}
 		);
 
