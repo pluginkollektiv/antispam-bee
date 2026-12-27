@@ -106,9 +106,9 @@ class PreReleaseNotice {
 			)
 		);
 
-		$spam_log_path = LogPath::resolve( 'ANTISPAM_BEE_SPAM_LOG', 'ANTISPAM_BEE_SPAM_LOG_DIR', UpdateSpamLog::LOG_PREFIX );
+		$spam_log_path = UpdateSpamLog::get_log_file();
 		$spam_log_line = '';
-		if ( null !== $spam_log_path ) {
+		if ( null !== $spam_log_path && LogPath::is_writable( $spam_log_path ) ) {
 			$spam_log_line = sprintf(
 				'<p>%s <code>%s</code></p>',
 				esc_html__( 'Spam log:', 'antispam-bee' ),
