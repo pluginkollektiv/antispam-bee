@@ -9,6 +9,7 @@ namespace AntispamBee;
 
 use AntispamBee\Admin\CommentsColumns;
 use AntispamBee\Admin\DashboardWidgets;
+use AntispamBee\Admin\DefaultSettingsHint;
 use AntispamBee\Admin\DeprecatedConstantsNotice;
 use AntispamBee\Admin\MigrationFailureNotice;
 use AntispamBee\Admin\PreReleaseNotice;
@@ -61,6 +62,7 @@ function init(): void {
 		MigrationFailureNotice::class,
 		PreReleaseNotice::class,
 		DeprecatedConstantsNotice::class,
+		DefaultSettingsHint::class,
 		DeleteSpamCron::class,
 		// Handlers.
 		PluginUpdate::class,

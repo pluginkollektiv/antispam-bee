@@ -24,6 +24,7 @@ class PreReleaseNoticeTest extends TestCase {
 	 */
 	private function mock_dependencies( bool $can_manage = true, ?string $dismissed_version = null ): void {
 		when( 'esc_html' )->returnArg();
+		when( 'esc_attr' )->returnArg();
 		when( 'esc_url' )->returnArg();
 		when( 'wp_kses_post' )->returnArg();
 		when( 'wp_nonce_url' )->returnArg();
@@ -227,7 +228,7 @@ class PreReleaseNoticeTest extends TestCase {
 
 		PreReleaseNotice::maybe_enqueue_assets( 'plugins.php' );
 
-		self::assertSame( [ 'antispam-bee-pre-release-notice' ], $enqueued );
+		self::assertSame( [ 'antispam-bee-dismissible-notice' ], $enqueued );
 	}
 
 	public function test_does_not_enqueue_assets_on_other_admin_pages(): void {
