@@ -78,6 +78,9 @@
     * Fix: Deleting old spam now measures the age of a comment in UTC. The database server's local
       time was compared with the comment's UTC date, so on a server not running in UTC, spam was
       deleted a few hours too early or too late
+    * Fix: Deleting old spam now works in batches, so a large backlog is cleaned up step by step
+      instead of in a single statement that may never finish. The comments table is only optimized
+      if spam was deleted
 
 * **Deutsch**
     * Kompletter Code-Rewrite und Überarbeitung des Backend-User-Interfaces
@@ -162,6 +165,9 @@
     * Fix: Das Löschen alter Spam-Kommentare bestimmt das Alter eines Kommentars nun in UTC. Bisher
       wurde die lokale Zeit des Datenbankservers mit dem UTC-Datum des Kommentars verglichen, sodass
       Spam auf einem Server, der nicht in UTC läuft, einige Stunden zu früh oder zu spät gelöscht wurde
+    * Fix: Das Löschen alter Spam-Kommentare erfolgt nun in mehreren kleinen Schritten, sodass auch
+      ein großer Rückstand abgearbeitet wird. Die Kommentar-Tabelle wird nur noch optimiert, wenn
+      Spam gelöscht wurde
 
 ### 2.11.12 ###
 

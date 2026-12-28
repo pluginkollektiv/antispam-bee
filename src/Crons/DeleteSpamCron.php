@@ -18,6 +18,11 @@ class DeleteSpamCron {
 	const CRONJOB_NAME = 'asb_delete_spam_cronjob';
 
 	/**
+	 * Number of comments to delete with a single statement.
+	 */
+	const BATCH_SIZE = 1000;
+
+	/**
 	 * Initialize the cron job.
 	 *
 	 * @return void
@@ -106,15 +111,41 @@ class DeleteSpamCron {
 
 		global $wpdb;
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery
-		$wpdb->query(
-			$wpdb->prepare(
-				"DELETE c, cm FROM `$wpdb->comments` AS c LEFT JOIN `$wpdb->commentmeta` AS cm ON (c.comment_ID = cm.comment_id) WHERE c.comment_approved = 'spam' AND SUBDATE(UTC_TIMESTAMP(), %d) > c.comment_date_gmt",
-				$days
-			)
-		);
+		$deleted = 0;
 
-		$wpdb->query( "OPTIMIZE TABLE `$wpdb->comments`" );
+		// Delete in batches, so a large backlog makes progress even if a run is interrupted.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery
+		do {
+			$comment_ids = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT comment_ID FROM `$wpdb->comments` WHERE comment_approved = 'spam' AND SUBDATE(UTC_TIMESTAMP(), %d) > comment_date_gmt LIMIT %d",
+					$days,
+					self::BATCH_SIZE
+				)
+			);
+
+			if ( empty( $comment_ids ) ) {
+				break;
+			}
+
+			$ids = implode( ',', array_map( 'intval', $comment_ids ) );
+
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The IDs are cast to integers above.
+			$result = $wpdb->query( "DELETE c, cm FROM `$wpdb->comments` AS c LEFT JOIN `$wpdb->commentmeta` AS cm ON (c.comment_ID = cm.comment_id) WHERE c.comment_ID IN ($ids)" );
+
+			// Stop if nothing was deleted, as the next batch would select the same comments again.
+			if ( ! $result ) {
+				break;
+			}
+
+			$deleted      += (int) $result;
+			$is_full_batch = count( $comment_ids ) === self::BATCH_SIZE;
+		} while ( $is_full_batch );
+
+		// Rebuilding the table is expensive, so only do it if there is space to reclaim.
+		if ( $deleted > 0 ) {
+			$wpdb->query( "OPTIMIZE TABLE `$wpdb->comments`" );
+		}
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery
 	}
 }

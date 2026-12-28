@@ -160,6 +160,71 @@ class DeleteSpamCronTest extends TestCase {
 	 * @return void
 	 */
 	public function test_cutoff_is_computed_in_utc(): void {
+		$wpdb = $this->run_cron( [ [ 1 ] ], 1 );
+
+		$this->assertStringContainsString( 'SUBDATE(UTC_TIMESTAMP(), 14) > comment_date_gmt', $wpdb->queries[0] );
+		$this->assertStringNotContainsString( 'NOW()', $wpdb->queries[0] );
+	}
+
+	/**
+	 * Rebuilding the comments table is expensive, so it must not happen if no spam was deleted.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @return void
+	 */
+	public function test_table_is_not_optimized_if_nothing_was_deleted(): void {
+		$wpdb = $this->run_cron( [ [] ], 0 );
+
+		$this->assertCount( 1, $wpdb->queries );
+		$this->assertStringStartsWith( 'SELECT', $wpdb->queries[0] );
+	}
+
+	/**
+	 * A backlog larger than one batch is deleted with several statements, and the table is
+	 * optimized once at the end.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @return void
+	 */
+	public function test_large_backlog_is_deleted_in_batches(): void {
+		$first_batch = range( 1, DeleteSpamCron::BATCH_SIZE );
+		$wpdb        = $this->run_cron( [ $first_batch, [ 5001, 5002 ] ], 2 );
+
+		$this->assertCount( 5, $wpdb->queries );
+		$this->assertStringContainsString( 'LIMIT ' . DeleteSpamCron::BATCH_SIZE, $wpdb->queries[0] );
+		$this->assertStringContainsString( 'IN (' . implode( ',', $first_batch ) . ')', $wpdb->queries[1] );
+		$this->assertStringContainsString( 'IN (5001,5002)', $wpdb->queries[3] );
+		$this->assertSame( 'OPTIMIZE TABLE `wp_comments`', $wpdb->queries[4] );
+	}
+
+	/**
+	 * A failing statement ends the run, instead of selecting the same comments over and over.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @return void
+	 */
+	public function test_failed_delete_stops_the_run(): void {
+		$first_batch = range( 1, DeleteSpamCron::BATCH_SIZE );
+		$wpdb        = $this->run_cron( [ $first_batch, $first_batch ], false );
+
+		$this->assertCount( 2, $wpdb->queries );
+	}
+
+	/**
+	 * Run the cron job with a stubbed database.
+	 *
+	 * @param array<int, int[]> $batches      Comment IDs returned by each SELECT, in order.
+	 * @param int|false         $query_result Return value of every other statement.
+	 *
+	 * @return object The stub, with all statements in its `queries` property.
+	 */
+	private function run_cron( array $batches, $query_result ) {
 		$names = $this->option_names();
 		$this->stub_settings(
 			[
@@ -170,16 +235,24 @@ class DeleteSpamCronTest extends TestCase {
 
 		define( 'DOING_CRON', true );
 
-		$GLOBALS['wpdb'] = new class() {
+		$GLOBALS['wpdb'] = new class( $batches, $query_result ) {
 			public $comments    = 'wp_comments';
 			public $commentmeta = 'wp_commentmeta';
 
 			/**
-			 * Queries passed to query(), in order.
+			 * Statements passed to get_col() and query(), in order.
 			 *
 			 * @var string[]
 			 */
 			public $queries = [];
+
+			private $batches;
+			private $query_result;
+
+			public function __construct( $batches, $query_result ) {
+				$this->batches      = $batches;
+				$this->query_result = $query_result;
+			}
 
 			/**
 			 * Substitute the %d placeholder so the test can inspect the final statement.
@@ -193,19 +266,26 @@ class DeleteSpamCronTest extends TestCase {
 			}
 
 			/**
+			 * Record the statement and return the next batch of comment IDs.
+			 */
+			public function get_col( $query ) {
+				$this->queries[] = $query;
+
+				return array_shift( $this->batches ) ?? [];
+			}
+
+			/**
 			 * Record the statement instead of running it.
 			 */
 			public function query( $query ) {
 				$this->queries[] = $query;
 
-				return 0;
+				return $this->query_result;
 			}
 		};
 
 		DeleteSpamCron::run();
 
-		$delete = $GLOBALS['wpdb']->queries[0] ?? '';
-		$this->assertStringContainsString( 'SUBDATE(UTC_TIMESTAMP(), 14) > c.comment_date_gmt', $delete );
-		$this->assertStringNotContainsString( 'NOW()', $delete );
+		return $GLOBALS['wpdb'];
 	}
 }
