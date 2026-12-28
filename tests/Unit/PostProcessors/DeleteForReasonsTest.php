@@ -181,7 +181,7 @@ class DeleteForReasonsTest extends TestCase {
 		self::assertNotEmpty( $options, 'expected one option set per supported reaction type' );
 
 		foreach ( $options as $option ) {
-			$disabled = $option['disabled_keys'] ?? [];
+			$disabled = $option->get_disabled_keys();
 
 			self::assertIsArray( $disabled, 'disabled_keys should always be present as an array' );
 
@@ -212,12 +212,12 @@ class DeleteForReasonsTest extends TestCase {
 		foreach ( $options as $option ) {
 			self::assertArrayNotHasKey(
 				'test-active',
-				$option['disabled_keys'],
+				$option->get_disabled_keys(),
 				'an active controllable rule should not be disabled'
 			);
 			self::assertArrayHasKey(
 				'test-inactive',
-				$option['disabled_keys'],
+				$option->get_disabled_keys(),
 				'the always-inactive rule should stay disabled'
 			);
 		}
@@ -229,7 +229,7 @@ class DeleteForReasonsTest extends TestCase {
 		$options = DeleteForReasons::get_options();
 
 		foreach ( $options as $option ) {
-			self::assertSame( [], $option['disabled_keys'], 'no controllable rule means nothing should be disabled' );
+			self::assertSame( [], $option->get_disabled_keys(), 'no controllable rule means nothing should be disabled' );
 		}
 	}
 
@@ -239,7 +239,7 @@ class DeleteForReasonsTest extends TestCase {
 		$options = DeleteForReasons::get_options();
 		$by_type = [];
 		foreach ( $options as $option ) {
-			$by_type[ $option['valid_for'] ] = $option['disabled_keys'];
+			$by_type[ $option->get_valid_for() ] = $option->get_disabled_keys();
 		}
 
 		self::assertArrayNotHasKey(
@@ -265,7 +265,7 @@ class DeleteForReasonsTest extends TestCase {
 					'test-active'   => 'rule_test_active_active',
 					'test-inactive' => 'rule_test_inactive_active',
 				],
-				$option['active_fields'],
+				$option->get_active_fields(),
 				'every controllable rule, active or not, should point to its active option; a non-controllable rule should not'
 			);
 		}
@@ -277,7 +277,7 @@ class DeleteForReasonsTest extends TestCase {
 		$options = DeleteForReasons::get_options();
 
 		foreach ( $options as $option ) {
-			self::assertNotEmpty( $option['description'], 'the reasons option should explain why some reasons are disabled' );
+			self::assertNotEmpty( $option->get_description(), 'the reasons option should explain why some reasons are disabled' );
 		}
 	}
 
@@ -285,7 +285,7 @@ class DeleteForReasonsTest extends TestCase {
 		$this->register_reason_rules();
 
 		$options  = DeleteForReasons::get_options();
-		$sanitize = $options[0]['sanitize'];
+		$sanitize = $options[0]->get_sanitize();
 		$posted   = [ 'test-inactive' => 'on', 'test-active' => 'on' ];
 
 		self::assertSame(
@@ -305,7 +305,7 @@ class DeleteForReasonsTest extends TestCase {
 		foreach ( $options as $option ) {
 			self::assertSame(
 				$expected_slugs,
-				array_keys( $option['options'] ),
+				array_keys( $option->get_choices() ),
 				'all non-invisible rules should still be offered, regardless of active state'
 			);
 		}

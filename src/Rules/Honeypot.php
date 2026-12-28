@@ -7,6 +7,8 @@
 
 namespace AntispamBee\Rules;
 
+use AntispamBee\Admin\Fields\FieldBuilder;
+use AntispamBee\Admin\Fields\FieldOptions;
 use AntispamBee\Helpers\ContentTypeHelper;
 use AntispamBee\Helpers\DataHelper;
 use AntispamBee\Helpers\Honeypot as HoneypotField;
@@ -55,7 +57,7 @@ class Honeypot extends ControllableBase implements SpamReason {
 	/**
 	 * Get the rule's additional options.
 	 *
-	 * @return array<int, array<string, mixed>> The options.
+	 * @return array<int, FieldOptions> The options.
 	 */
 	public static function get_options(): ?array {
 		$description = __( 'For comment forms that are not built with comment_form(), for example by a theme or page builder', 'antispam-bee' );
@@ -64,14 +66,12 @@ class Honeypot extends ControllableBase implements SpamReason {
 		}
 
 		return [
-			[
-				'type'        => 'checkbox',
-				'option_name' => 'output_buffer',
-				'label'       => __( 'Inject through output buffering', 'antispam-bee' ),
-				'description' => $description,
-				'sanitize'    => [ Sanitize::class, 'checkbox' ],
-				'disabled'    => ! static::output_buffering_available(),
-			],
+			FieldBuilder::checkbox()
+				->option_name( 'output_buffer' )
+				->label( __( 'Inject through output buffering', 'antispam-bee' ) )
+				->description( $description )
+				->sanitize( [ Sanitize::class, 'checkbox' ] )
+				->disabled( ! static::output_buffering_available() ),
 		];
 	}
 

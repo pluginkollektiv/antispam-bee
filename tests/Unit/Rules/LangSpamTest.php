@@ -277,8 +277,8 @@ class LangSpamTest extends AbstractRuleTestCase {
 	 */
 	private static function get_offered_languages(): array {
 		foreach ( LangSpam::get_options() as $option ) {
-			if ( 'allowed' === ( $option['option_name'] ?? '' ) ) {
-				return $option['options'];
+			if ( 'allowed' === $option->get_option_name() ) {
+				return $option->get_choices();
 			}
 		}
 
